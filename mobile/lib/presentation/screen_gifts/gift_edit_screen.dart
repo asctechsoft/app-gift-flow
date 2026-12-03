@@ -12,6 +12,7 @@ import '../../utils/toast_utils.dart';
 import '../../values/app_colors.dart';
 import '../common_components/components.dart';
 import '../common_components/dialogs.dart';
+import '../common_components/illustrations.dart';
 import '../common_components/money_input_formatter.dart';
 
 /// S08 Chỉnh sửa bản ghi (có `id`) + X02 Nhập tay (không có `id`).
@@ -149,6 +150,11 @@ class _GiftEditScreenState extends State<GiftEditScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (!_isEdit)
+                      const Center(child: Padding(
+                        padding: EdgeInsets.only(bottom: 6),
+                        child: EnvelopeArt(size: 96),
+                      )),
                     if (ev != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 4),
@@ -180,12 +186,12 @@ class _GiftEditScreenState extends State<GiftEditScreen> {
                       keyboardType: TextInputType.number,
                       inputFormatters: [MoneyInputFormatter()],
                       errorText: _amountErr,
-                      suffix: const Padding(
+                      suffix: Padding(
                         padding: EdgeInsets.only(right: 16),
                         child: Center(
                           widthFactor: 1,
                           child: Text(
-                            'đ',
+                            'currency_suffix'.tr,
                             style: TextStyle(fontWeight: FontWeight.w800),
                           ),
                         ),
@@ -293,7 +299,7 @@ class _GiftEditScreenState extends State<GiftEditScreen> {
                         Expanded(
                           flex: 2,
                           child: PrimaryButton(
-                            label: 'save'.tr,
+                            label: _isEdit ? 'save'.tr : 'gift_save_new'.tr,
                             loading: _saving,
                             onPressed: _save,
                           ),

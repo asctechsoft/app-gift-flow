@@ -1,3 +1,8 @@
+import '../dialogs/rate_app_dialog.dart';
+import '../../services/application/feedback_service.dart';
+import '../../tour/tour_controller.dart';
+import '../../tour/tour_anchor.dart';
+import '../../tour/tour_steps.dart';
 import 'package:flutter/material.dart';
 import 'dart:io';
 
@@ -20,7 +25,15 @@ import '../screens_settings/settings_tab.dart';
 
 class ShellController extends GetxController {
   final RxInt index = 0.obs;
-  void go(int i) => index.value = i;
+  void go(int i) {
+    index.value = i;
+    // Mở tab nào mới giới thiệu tab đó (chỉ lần đầu); không chạy một lèo qua các tab.
+    if (Get.isRegistered<TourController>()) {
+      Future<void>.delayed(const Duration(milliseconds: 450), () {
+        if (index.value == i) TourController.to.startTab(i);
+      });
+    }
+  }
 
   bool _attached = false;
 
@@ -41,6 +54,17 @@ class ShellController extends GetxController {
       });
     }
     _askPermission();
+    final tour = TourController.to;
+    Future<void>.delayed(const Duration(milliseconds: 900), () => tour.startTab(index.value));
+    _maybeAskRating(tour);
+  }
+
+  /// Đếm lần mở app; đủ điều kiện thì hỏi đánh giá (không chen vào lúc đang chạy tour).
+  Future<void> _maybeAskRating(TourController tour) async {
+    await FeedbackService.countOpen();
+    await Future<void>.delayed(const Duration(seconds: 6));
+    if (tour.active.value || !FeedbackService.shouldAutoPrompt()) return;
+    await showRateAppDialog();
   }
 
   Future<void> _askPermission() async {
@@ -70,6 +94,19 @@ class ShellController extends GetxController {
         }
       case 'invitations':
         Get.toNamed(RouteName.invitations);
+      case 'gifts':
+        index.value = 2;
+      case 'plan':
+        final ev = Get.find<EventController>().active.value;
+        if (ev == null) {
+          index.value = 0;
+        } else {
+          Get.toNamed(RouteName.plan, arguments: {'id': ev.id});
+        }
+      case 'stats':
+        Get.toNamed(RouteName.statistics);
+      case 'notifications':
+        Get.toNamed(RouteName.notifSettings);
       default:
         index.value = 0;
     }
@@ -102,7 +139,12 @@ class ShellScreen extends StatelessWidget {
     Get.find<GiftController>(); // đảm bảo đã khởi tạo
     WidgetsBinding.instance.addPostFrameCallback((_) => c.attach());
     return Obx(
-      () => Container(
+      () => PopScope(
+        canPop: c.index.value == 0,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) c.go(0);
+        },
+        child: Container(
         decoration: BoxDecoration(gradient: AppColors.screenGradient),
         child: Scaffold(
           backgroundColor: Colors.transparent,
@@ -111,12 +153,16 @@ class ShellScreen extends StatelessWidget {
             index: c.index.value,
             children: const [HomeTab(), EventsTab(), GiftsTab(), SettingsTab()],
           ),
-          bottomNavigationBar: FloatingMicNav(
-            index: c.index.value,
-            onTab: c.go,
-            onMic: _openMic,
+          bottomNavigationBar: TourAnchor(
+            id: TourAnchors.navMic,
+            child: FloatingMicNav(
+              index: c.index.value,
+              onTab: c.go,
+              onMic: _openMic,
+            ),
           ),
         ),
+      ),
       ),
     );
   }

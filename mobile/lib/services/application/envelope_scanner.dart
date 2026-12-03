@@ -29,6 +29,17 @@ class EnvelopeScanner {
     }
   }
 
+  /// Đọc chữ trên máy từ một file ảnh đã có (dự phòng khi không gọi được AI).
+  Future<ScanResult> recognizePath(String path) async {
+    final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
+    try {
+      final text = await recognizer.processImage(InputImage.fromFilePath(path));
+      return parse(text.text);
+    } finally {
+      await recognizer.close();
+    }
+  }
+
   /// Tách dòng + dò số tiền từ văn bản OCR (tách riêng để test được).
   static ScanResult parse(String raw) {
     final lines = raw

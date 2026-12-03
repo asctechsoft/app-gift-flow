@@ -51,11 +51,14 @@ class GiftListController extends GetxController {
     super.onClose();
   }
 
+  int _seq = 0;
+
   Future<void> reload() async {
+    final seq = ++_seq;
     loading.value = true;
     try {
       final rows = await _repo.search(filter.value);
-      if (_disposed) return;
+      if (_disposed || seq != _seq) return;
       items.assignAll(rows);
       // Bỏ chọn những dòng không còn trong danh sách.
       final ids = rows.map((r) => r.gift.id).toSet();
@@ -63,7 +66,7 @@ class GiftListController extends GetxController {
       final base = await _repo.search(
         GiftFilter(eventId: filter.value.eventId),
       );
-      if (_disposed) return;
+      if (_disposed || seq != _seq) return;
       totalCount.value = base.length;
       relationships.assignAll(
         base
@@ -74,7 +77,7 @@ class GiftListController extends GetxController {
           ..sort(),
       );
     } finally {
-      if (!_disposed) loading.value = false;
+      if (!_disposed && seq == _seq) loading.value = false;
     }
   }
 

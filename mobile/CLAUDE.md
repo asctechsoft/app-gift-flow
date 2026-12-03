@@ -28,3 +28,14 @@ Strings are XML (`lib/xml_strings/values{,-vi}`), used as `'key'.tr`. Flavors ar
 - `tool/build/build_secrets.json`, `build_auth.json` - optional notification / App Distribution secrets.
 
 Never commit keystores, passwords, tokens or service accounts. API keys live only on the backend.
+
+## Base chung với muvik (cùng luồng)
+- Khởi động `main.dart`: PrefStore -> ngôn ngữ (`AppLocalize`, 16 locale trong `AppLocaleConfig`) -> service/controller cố định (`AppLifecycleService`, `TourController`...).
+- `AppLifecycleService` là observer vòng đời duy nhất; đăng ký qua `addResumedListener` / `addBackgroundListener`.
+- Prefs mới đọc/ghi qua `PrefStore` (key trong `PrefConst`, mặc định trong `PrefDefaults`); log qua `AppLog`.
+- Ngôn ngữ: màn `LanguageScreen` (lần đầu + Cài đặt). ko/ja/zh-CN/zh-TW/id đã dịch; các ngôn ngữ còn lại đang là bản sao tiếng Anh.
+- Tour lần đầu: `lib/tour/` (`TourAnchor` bọc widget, bước khai báo ở `tour_steps.dart`). Đánh giá app: `rate_app_dialog.dart` + `FeedbackService`. IAP: màn demo `screens_iap/premium_screen.dart` (chưa nối Google Play Billing).
+- Ảnh: dùng WebP trong `assets/images/webp/` (PNG chỉ giữ ảnh nguồn icon launcher).
+
+## Workflow
+Thay đổi theo quy trình 6 bước ở `../docs/ai-workflow/README.md` (skill `ai-dev-workflow`).

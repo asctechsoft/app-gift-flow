@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../controller/event_controller.dart';
+import '../../controller/language_controller.dart';
 import '../../controller/settings_controller.dart';
 import '../../services/application/sync_service.dart';
 import '../../values/app_assets.dart';
@@ -18,6 +19,8 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> {
+  bool _failed = false;
+
   @override
   void initState() {
     super.initState();
@@ -25,17 +28,25 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _boot() async {
+    if (_failed) setState(() => _failed = false);
     final started = DateTime.now();
     final events = Get.find<EventController>();
-    await events.load();
+    try {
+      await events.load();
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+      return;
+    }
     // Đẩy outbox còn tồn (nếu có mạng) - không chặn khởi động.
     Get.find<SyncService>().sync();
     final left =
-        const Duration(milliseconds: 1400) - DateTime.now().difference(started);
+        const Duration(milliseconds: 600) - DateTime.now().difference(started);
     if (left > Duration.zero) await Future<void>.delayed(left);
 
     final settings = Get.find<SettingsController>();
-    if (!settings.onboardingSeen) {
+    if (!LanguageController.chosen && !settings.onboardingSeen) {
+      Get.offAllNamed(RouteName.language);
+    } else if (!settings.onboardingSeen) {
       Get.offAllNamed(RouteName.onboarding);
     } else if (events.events.isEmpty) {
       // Flow A: chưa có event -> tạo sự kiện đầu tiên.
@@ -99,6 +110,11 @@ class _SplashScreenState extends State<SplashScreen> {
                   ),
                 ),
                 const SizedBox(height: 36),
+                if (_failed) ...[
+                  Text('splash_error'.tr, style: TextStyle(color: AppColors.textSecondary)),
+                  const SizedBox(height: 10),
+                  TextButton(onPressed: _boot, child: Text('splash_retry'.tr)),
+                ] else
                 SizedBox(
                   width: 56,
                   child: ClipRRect(

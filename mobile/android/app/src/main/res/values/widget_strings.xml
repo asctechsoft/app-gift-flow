@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_small_desc">GiftFlow: total gifts and quick voice entry</string>
-    <string name="widget_medium_desc">GiftFlow: totals, quick actions and next invitation</string>
+    <string name="widget_countdown_small_desc">Event countdown (small)</string>
+    <string name="widget_countdown_medium_desc">Event countdown (medium)</string>
+    <string name="widget_tasks_small_desc">Today tasks (small)</string>
+    <string name="widget_tasks_medium_desc">Today tasks (medium)</string>
+    <string name="widget_stats_small_desc">Gift stats (small)</string>
+    <string name="widget_stats_medium_desc">Gift stats (medium)</string>
 </resources>

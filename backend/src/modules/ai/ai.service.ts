@@ -7,7 +7,10 @@ import {
   ExtractionProvider,
   STT_PROVIDER,
   SttProvider,
+  VISION_PROVIDER,
+  VisionProvider,
 } from './ai.types';
+import { EnvelopeResult, parseEnvelopeOutput } from './envelope';
 import { parseVnAmount } from './vn-amount';
 
 export interface AiOutcome {
@@ -27,6 +30,7 @@ export class AiService {
     @Inject(STT_PROVIDER) private readonly stt: SttProvider,
     @Inject(EXTRACTION_PROVIDER) private readonly extractor: ExtractionProvider,
     @Inject(CONFIG) private readonly cfg: AppConfig,
+    @Inject(VISION_PROVIDER) private readonly vision: VisionProvider,
   ) {}
 
   get providerName(): string {
@@ -115,5 +119,15 @@ export class AiService {
       needs_review: warnings.size > 0,
       warnings: [...warnings],
     };
+  }
+
+  get visionName(): string {
+    return this.vision.name;
+  }
+
+  /** Đọc tên người tặng từ ảnh phong bì (base64 đã được chuẩn hoá/kiểm tra kích thước ở tầng gọi). */
+  async readEnvelope(imageBase64: string, mime: string): Promise<EnvelopeResult> {
+    const raw = await this.vision.readEnvelope(imageBase64, mime);
+    return parseEnvelopeOutput(raw);
   }
 }

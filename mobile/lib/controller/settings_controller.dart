@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../configs/pref_const.dart';
+import '../models/data_models/notif_prefs.dart';
 
 /// Cài đặt người dùng (permanent): ngôn ngữ, tuỳ chọn ghi âm, onboarding.
 class SettingsController extends GetxController {
@@ -20,6 +21,27 @@ class SettingsController extends GetxController {
 
   /// Thông báo cố định (thu gọn/mở rộng) hiện khi dùng app.
   final RxBool statusNotification = true.obs;
+  // ---- Cài đặt thông báo ----
+  final RxBool notifEnabled = true.obs;
+  final RxBool remindEvent = true.obs;
+  final RxBool remindTask = true.obs;
+  final RxBool remindEnvelope = true.obs;
+  final RxBool periodicReport = false.obs;
+  final RxBool vibrate = true.obs;
+  final RxString notifSound = NotifSound.system.obs;
+  final Rx<QuietHours> quiet = const QuietHours().obs;
+
+  NotifPrefs get notifPrefs => NotifPrefs(
+    enabled: notifEnabled.value,
+    remindEvent: remindEvent.value,
+    remindTask: remindTask.value,
+    remindEnvelope: remindEnvelope.value,
+    periodicReport: periodicReport.value,
+    vibrate: vibrate.value,
+    sound: notifSound.value,
+    quiet: quiet.value,
+  );
+
   /// system | light | dark
   final RxString themeMode = 'system'.obs;
   final Rx<Locale> locale = const Locale('vi', 'VN').obs;
@@ -33,6 +55,21 @@ class SettingsController extends GetxController {
     autoSave.value = _p.getBool(PrefConst.autoSave) ?? true;
     statusNotification.value = _p.getBool(PrefConst.statusNotification) ?? true;
     themeMode.value = _p.getString(PrefConst.themeMode) ?? 'system';
+    notifEnabled.value = _p.getBool(PrefConst.notifEnabled) ?? true;
+    remindEvent.value = _p.getBool(PrefConst.remindEvent) ?? true;
+    remindTask.value = _p.getBool(PrefConst.remindTask) ?? true;
+    remindEnvelope.value = _p.getBool(PrefConst.remindEnvelope) ?? true;
+    periodicReport.value = _p.getBool(PrefConst.periodicReport) ?? false;
+    vibrate.value = _p.getBool(PrefConst.notifVibrate) ?? true;
+    notifSound.value = _p.getString(PrefConst.notifSound) ?? NotifSound.system;
+    quiet.value = QuietHours(
+      enabled: _p.getBool(PrefConst.quietOn) ?? false,
+      startMin: _p.getInt(PrefConst.quietStart) ?? 22 * 60,
+      endMin: _p.getInt(PrefConst.quietEnd) ?? 7 * 60,
+      days: (_p.getStringList(PrefConst.quietDays) ?? const ['1', '2', '3', '4', '5', '6', '7'])
+          .map(int.parse)
+          .toSet(),
+    );
     locale.value = AscLocale.getAppLocale();
     return this;
   }
@@ -97,6 +134,40 @@ class SettingsController extends GetxController {
   Future<void> setStatusNotification(bool v) async {
     statusNotification.value = v;
     await _p.setBool(PrefConst.statusNotification, v);
+  }
+
+  Future<void> setNotifFlag(String key, bool v) async {
+    switch (key) {
+      case PrefConst.notifEnabled:
+        notifEnabled.value = v;
+      case PrefConst.remindEvent:
+        remindEvent.value = v;
+      case PrefConst.remindTask:
+        remindTask.value = v;
+      case PrefConst.remindEnvelope:
+        remindEnvelope.value = v;
+      case PrefConst.periodicReport:
+        periodicReport.value = v;
+      case PrefConst.notifVibrate:
+        vibrate.value = v;
+    }
+    await _p.setBool(key, v);
+  }
+
+  Future<void> setNotifSound(String id) async {
+    notifSound.value = id;
+    await _p.setString(PrefConst.notifSound, id);
+  }
+
+  Future<void> setQuiet(QuietHours q) async {
+    quiet.value = q;
+    await _p.setBool(PrefConst.quietOn, q.enabled);
+    await _p.setInt(PrefConst.quietStart, q.startMin);
+    await _p.setInt(PrefConst.quietEnd, q.endMin);
+    await _p.setStringList(
+      PrefConst.quietDays,
+      (q.days.toList()..sort()).map((e) => '$e').toList(),
+    );
   }
 
   bool get notifPermissionAsked => _p.getBool(PrefConst.notifAsked) ?? false;

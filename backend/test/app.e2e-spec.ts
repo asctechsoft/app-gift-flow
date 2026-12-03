@@ -268,6 +268,59 @@ describe('GiftFlow API (e2e, sql.js in-memory, mock AI)', () => {
     });
   });
 
+  describe('POST /v1/ai/read-envelope', () => {
+    const img = (obj: unknown) => Buffer.from(typeof obj === 'string' ? obj : JSON.stringify(obj)).toString('base64');
+    const read = (auth: string, body: Record<string, unknown>) =>
+      request(http).post('/v1/ai/read-envelope').set('Authorization', auth).send(body);
+
+    it('đọc tên người tặng (mock vision), tính vào quota, tên có dấu được chuẩn hoá', async () => {
+      const { auth } = await guest();
+      const r = await read(auth, {
+        image_base64: img({
+          names: [{ name: 'LÊ THỊ HỒNG', confidence: 0.9 }, { name: 'Mừng cưới', confidence: 0.99 }],
+          relationship_guess: 'Bạn',
+          has_amount_text: true,
+        }),
+        mime: 'image/png',
+        locale: 'vi',
+      }).expect(200);
+      expect(r.body).toEqual({
+        names: [{ name: 'Lê Thị Hồng', confidence: 0.9 }],
+        best_name: 'Lê Thị Hồng',
+        relationship_guess: 'bạn',
+        has_amount_text: true,
+      });
+      const me = await request(http).get('/v1/me').set('Authorization', auth).expect(200);
+      expect(me.body.quota.used).toBe(1);
+    });
+
+    it('không đọc được -> 200 best_name null; tiền tố data: được bỏ qua', async () => {
+      const { auth } = await guest();
+      const r = await read(auth, { image_base64: 'data:image/jpeg;base64,' + img('not json at all') }).expect(200);
+      expect(r.body).toEqual({ names: [], best_name: null, relationship_guess: null, has_amount_text: false });
+    });
+
+    it('xác thực + validate + trần kích thước', async () => {
+      const { auth } = await guest();
+      await request(http).post('/v1/ai/read-envelope').send({ image_base64: img('{}') }).expect(401);
+      await read(auth, {}).expect(400);
+      await read(auth, { image_base64: '' }).expect(400);
+      await read(auth, { image_base64: '%%%not-base64%%%' }).expect(400);
+      await read(auth, { image_base64: img('{}'), mime: 'image/gif' }).expect(400);
+      await read(auth, { image_base64: img('{}'), extra: 1 }).expect(400);
+      const big = await read(auth, { image_base64: Buffer.alloc(2_700_000, 1).toString('base64') }).expect(413);
+      expect(big.body.code).toBe('image_too_large');
+      // ảnh đúng trần (<= 2.5MB, body ~3.4MB > 100kb mặc định) đi qua được
+      await read(auth, { image_base64: Buffer.alloc(2_500_000, 1).toString('base64') }).expect(200);
+      // vượt trần body 4MB của route -> 413 payload_too_large
+      const huge = await read(auth, { image_base64: Buffer.alloc(4_500_000, 1).toString('base64') }).expect(413);
+      expect(huge.body.code).toBe('payload_too_large');
+      // route khác vẫn giữ trần body mặc định
+      await request(http).post('/v1/ai/parse-gift').set('Authorization', auth)
+        .send({ event_id: randomUUID(), request_id: randomUUID(), text: 'x'.repeat(200_000) }).expect(413);
+    });
+  });
+
   describe('Kế hoạch sự kiện (ngân sách + khách mời dự kiến)', () => {
     const item = (ev: string, over: Record<string, unknown> = {}) => ({
       event_id: ev,

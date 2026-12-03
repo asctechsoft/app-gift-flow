@@ -1,3 +1,6 @@
+import '../../tour/tour_anchor.dart';
+import '../../tour/tour_steps.dart';
+import '../../values/app_assets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -8,6 +11,7 @@ import '../../utils/money.dart';
 import '../../values/app_colors.dart';
 import '../../values/route_name.dart';
 import '../common_components/components.dart';
+import '../common_components/illustrations.dart';
 import '../common_components/ui_kit.dart';
 import 'event_actions.dart';
 
@@ -75,23 +79,24 @@ class _EventsTabState extends State<EventsTab> {
                     ],
                   ),
                 ),
-                const HeaderBadge(main: '📅', sub: ['💜', '✨', '🎈']),
+                const CalendarGiftArt(size: 104),
               ],
             ),
             const SizedBox(height: 12),
-            _overview(all.length, totalVnd, guests),
+            TourAnchor(id: TourAnchors.eventsOverview, child: _overview(all.length, totalVnd, guests)),
             const SizedBox(height: 14),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  _chip('events_all'.tr, count(null), null),
+                  _chip('events_all'.tr, count(null), null, Icons.grid_view_rounded),
                   _chip('phase_ongoing'.tr, count(EventPhase.ongoing),
-                      EventPhase.ongoing),
+                      EventPhase.ongoing, Icons.event_available_outlined),
                   _chip('phase_upcoming'.tr, count(EventPhase.upcoming),
-                      EventPhase.upcoming),
-                  _chip('phase_ended'.tr, count(EventPhase.ended),
-                      EventPhase.ended),
+                      EventPhase.upcoming, Icons.schedule_rounded),
+                  if (count(EventPhase.ended) > 0)
+                    _chip('phase_ended'.tr, count(EventPhase.ended),
+                        EventPhase.ended, Icons.history_rounded),
                 ],
               ),
             ),
@@ -101,6 +106,7 @@ class _EventsTabState extends State<EventsTab> {
                 height: 240,
                 child: EmptyState(
                   icon: Icons.event_note_rounded,
+                  asset: AppAssets.emptyEvent,
                   title: 'events_empty_title'.tr,
                   message: 'events_empty_msg'.tr,
                 ),
@@ -109,7 +115,7 @@ class _EventsTabState extends State<EventsTab> {
               _eventCard(c, e, now),
               const SizedBox(height: 12),
             ],
-            _createButton(),
+            TourAnchor(id: TourAnchors.eventsCreate, child: _createButton()),
             const SizedBox(height: 14),
             _tip(),
           ],
@@ -194,7 +200,7 @@ class _EventsTabState extends State<EventsTab> {
     ),
   );
 
-  Widget _chip(String label, int n, EventPhase? p) {
+  Widget _chip(String label, int n, EventPhase? p, IconData icon) {
     final sel = _phase == p;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
@@ -210,13 +216,19 @@ class _EventsTabState extends State<EventsTab> {
               color: sel ? AppColors.primary : AppColors.border,
             ),
           ),
-          child: Text(
-            '$label ($n)',
-            style: TextStyle(
-              color: sel ? Colors.white : AppColors.text,
-              fontWeight: FontWeight.w700,
-              fontSize: 13,
-            ),
+          child: Row(
+            children: [
+              Icon(icon, size: 16, color: sel ? Colors.white : AppColors.primary),
+              const SizedBox(width: 6),
+              Text(
+                '$label ($n)',
+                style: TextStyle(
+                  color: sel ? Colors.white : AppColors.text,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -227,10 +239,29 @@ class _EventsTabState extends State<EventsTab> {
     final st = c.statsById[e.id];
     final ph = phaseStyle(e.phaseOn(now));
     final selected = c.active.value?.id == e.id;
+    final place = (e.location ?? '').trim();
+    Widget meta(IconData i, String t) => Flexible(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(i, size: 13, color: AppColors.textSecondary),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              t,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+            ),
+          ),
+        ],
+      ),
+    );
     return GestureDetector(
       onTap: () => Get.toNamed(RouteName.eventDetail, arguments: {'id': e.id}),
+      onLongPress: () => showEventMenu(c, e),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+        padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(22),
@@ -248,7 +279,7 @@ class _EventsTabState extends State<EventsTab> {
         ),
         child: Row(
           children: [
-            EventThumb(type: e.type, size: 74),
+            EventThumb(type: e.type, size: selected ? 88 : 72),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -261,75 +292,82 @@ class _EventsTabState extends State<EventsTab> {
                     children: [
                       Text(
                         e.name,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 16,
-                        ),
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                       ),
                       StatusPill(label: ph.label, color: ph.color, bg: ph.bg),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 5),
                   Row(
                     children: [
-                      Icon(
-                        Icons.calendar_today_outlined,
-                        size: 13,
-                        color: AppColors.textSecondary,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        DateFmt.display(e.eventDate),
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 12.5,
-                        ),
-                      ),
+                      meta(Icons.calendar_today_outlined, DateFmt.display(e.eventDate)),
+                      if (place.isNotEmpty) ...[
+                        const SizedBox(width: 12),
+                        meta(Icons.place_outlined, place),
+                      ],
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    Money.format(c.totals[e.id] ?? 0),
-                    style: const TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 19,
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.chip,
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(Icons.mail_outline_rounded,
-                          size: 14, color: AppColors.textSecondary),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${st?.envelopes ?? 0} ${'kpi_envelopes'.tr}',
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 12,
+                    child: Row(
+                      children: [
+                        Icon(Icons.mail_outline_rounded, size: 18, color: AppColors.primary),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          flex: 3,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  Money.format(c.totals[e.id] ?? 0),
+                                  style: const TextStyle(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '${st?.envelopes ?? 0} ${'events_turns'.tr}',
+                                style: TextStyle(color: AppColors.textSecondary, fontSize: 11.5),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Icon(Icons.groups_outlined,
-                          size: 14, color: AppColors.textSecondary),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${st?.guests ?? 0} ${'kpi_guests'.tr}',
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 12,
+                        const SizedBox(width: 8),
+                        Icon(Icons.groups_outlined, size: 18, color: AppColors.primary),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          flex: 2,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${st?.guests ?? 0}',
+                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                              ),
+                              Text(
+                                'kpi_guests'.tr,
+                                style: TextStyle(color: AppColors.textSecondary, fontSize: 11.5),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-            IconButton(
-              tooltip: 'more'.tr,
-              icon: const Icon(Icons.more_vert_rounded),
-              onPressed: () => showEventMenu(c, e),
-            ),
+            Icon(Icons.chevron_right_rounded, color: AppColors.textSecondary),
           ],
         ),
       ),
@@ -341,23 +379,24 @@ class _EventsTabState extends State<EventsTab> {
     child: Container(
       padding: const EdgeInsets.symmetric(vertical: 16),
       decoration: BoxDecoration(
+        gradient: AppColors.primaryGradient,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: AppColors.primary.withValues(alpha: 0.55),
-          width: 1.4,
-        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.3),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.add_rounded, color: AppColors.primary),
+          const Icon(Icons.add_rounded, color: Colors.white),
           const SizedBox(width: 6),
           Text(
             'event_create'.tr,
-            style: const TextStyle(
-              color: AppColors.primary,
-              fontWeight: FontWeight.w800,
-            ),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15),
           ),
         ],
       ),

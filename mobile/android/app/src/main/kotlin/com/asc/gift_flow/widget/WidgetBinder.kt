@@ -19,33 +19,67 @@ object WidgetBinder {
         v.setViewVisibility(id, if (hideIfEmpty && s.isNullOrEmpty()) View.GONE else View.VISIBLE)
     }
 
-    fun small(ctx: Context, d: SharedPreferences): RemoteViews {
-        val v = RemoteViews(ctx.packageName, R.layout.widget_small)
-        text(v, R.id.w_event, d.getString("w_event", "GiftFlow AI"))
-        text(v, R.id.w_total, d.getString("w_total", "-"))
-        text(v, R.id.w_today, d.getString("w_today", ""), true)
-        text(v, R.id.w_btn_voice, d.getString("w_btn_voice", "Voice"))
+    /** Đếm ngược sự kiện: chạm mở Trang chủ. */
+    fun countdown(ctx: Context, d: SharedPreferences, medium: Boolean): RemoteViews {
+        val v = RemoteViews(
+            ctx.packageName,
+            if (medium) R.layout.widget_countdown_medium else R.layout.widget_countdown_small,
+        )
+        text(v, R.id.w_cd_days, d.getString("w_cd_days", "—"))
+        text(v, R.id.w_cd_unit, d.getString("w_cd_unit", ""), true)
+        if (medium) {
+            text(v, R.id.w_cd_title, d.getString("w_cd_title", "GiftFlow AI"))
+            text(v, R.id.w_cd_date, d.getString("w_cd_date", ""), true)
+        }
         v.setOnClickPendingIntent(R.id.widget_root, launch(ctx, "home"))
-        v.setOnClickPendingIntent(R.id.w_btn_voice, launch(ctx, "voice"))
         return v
     }
 
-    fun medium(ctx: Context, d: SharedPreferences): RemoteViews {
-        val v = RemoteViews(ctx.packageName, R.layout.widget_medium)
-        text(v, R.id.w_event, d.getString("w_event", "GiftFlow AI"))
-        text(v, R.id.w_total, d.getString("w_total", "-"))
-        val counts = "${d.getString("w_env", "0")} ${d.getString("w_env_label", "")} · " +
-            "${d.getString("w_guests", "0")} ${d.getString("w_guests_label", "")}"
-        text(v, R.id.w_counts, counts)
-        text(v, R.id.w_btn_voice, d.getString("w_btn_voice", "Voice"))
-        text(v, R.id.w_btn_quick, d.getString("w_btn_quick", "Quick"))
-        text(v, R.id.w_next_title, d.getString("w_next_title", ""))
-        text(v, R.id.w_next_when, d.getString("w_next_when", ""), true)
-        text(v, R.id.w_next_amount, d.getString("w_next_amount", ""), true)
-        v.setOnClickPendingIntent(R.id.widget_root, launch(ctx, "home"))
-        v.setOnClickPendingIntent(R.id.w_btn_voice, launch(ctx, "voice"))
-        v.setOnClickPendingIntent(R.id.w_btn_quick, launch(ctx, "quick"))
-        v.setOnClickPendingIntent(R.id.w_next_panel, launch(ctx, "invitations"))
+    /** Công việc hôm nay: chạm mở kế hoạch. */
+    fun tasks(ctx: Context, d: SharedPreferences, medium: Boolean): RemoteViews {
+        val v = RemoteViews(
+            ctx.packageName,
+            if (medium) R.layout.widget_tasks_medium else R.layout.widget_tasks_small,
+        )
+        if (medium) {
+            text(v, R.id.w_tk_title, d.getString("w_tk_title", ""))
+            text(v, R.id.w_tk_sub, d.getString("w_tk_sub", ""))
+            val rows = intArrayOf(R.id.w_tk1_row, R.id.w_tk2_row, R.id.w_tk3_row)
+            val marks = intArrayOf(R.id.w_tk1_mark, R.id.w_tk2_mark, R.id.w_tk3_mark)
+            val labels = intArrayOf(R.id.w_tk1, R.id.w_tk2, R.id.w_tk3)
+            for (i in 0..2) {
+                val title = d.getString("w_tk${i + 1}", "") ?: ""
+                val done = d.getString("w_tk${i + 1}_done", "0") == "1"
+                v.setViewVisibility(rows[i], if (title.isEmpty()) View.GONE else View.VISIBLE)
+                v.setTextViewText(labels[i], title)
+                v.setTextViewText(marks[i], if (done) "✔" else "○")
+            }
+        } else {
+            text(v, R.id.w_tk_count, d.getString("w_tk_count", "0"))
+            text(v, R.id.w_tk_unit, d.getString("w_tk_unit", ""))
+        }
+        v.setOnClickPendingIntent(R.id.widget_root, launch(ctx, "plan"))
+        return v
+    }
+
+    /** Thống kê tiền mừng: chạm mở màn thống kê. */
+    fun stats(ctx: Context, d: SharedPreferences, medium: Boolean): RemoteViews {
+        val v = RemoteViews(
+            ctx.packageName,
+            if (medium) R.layout.widget_stats_medium else R.layout.widget_stats_small,
+        )
+        text(v, R.id.w_st_bal_label, d.getString("w_st_bal_label", ""))
+        if (medium) {
+            text(v, R.id.w_st_title, d.getString("w_st_title", ""))
+            text(v, R.id.w_st_in_label, d.getString("w_st_in_label", ""))
+            text(v, R.id.w_st_in, d.getString("w_st_in", "0 đ"))
+            text(v, R.id.w_st_out_label, d.getString("w_st_out_label", ""))
+            text(v, R.id.w_st_out, d.getString("w_st_out", "0 đ"))
+            text(v, R.id.w_st_bal, d.getString("w_st_bal", "0 đ"))
+        } else {
+            text(v, R.id.w_st_bal_short, d.getString("w_st_bal_short", "0 đ"))
+        }
+        v.setOnClickPendingIntent(R.id.widget_root, launch(ctx, "stats"))
         return v
     }
 }

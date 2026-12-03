@@ -3,7 +3,6 @@ import 'package:uuid/uuid.dart';
 
 import '../models/data_models/invitation.dart';
 import '../repository/invitation_repository.dart';
-import '../services/application/notification_service.dart';
 import '../services/application/sync_service.dart';
 
 /// Lịch đi mừng: danh sách lời mời + phân tích + nhắc lịch.
@@ -47,8 +46,7 @@ class InvitationController extends GetxController {
     all.assignAll(list);
     stats.value = InvitationStats.compute(list, DateTime.now());
     loaded.value = true;
-    // Đặt lại nhắc mỗi khi dữ liệu đổi (không chặn UI).
-    NotificationService.to.scheduleReminders(list);
+    // Nhắc được SurfaceUpdater đặt lại khi stats đổi.
   }
 
   Invitation newInvitation({

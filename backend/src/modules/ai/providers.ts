@@ -3,7 +3,7 @@ import { AppConfig } from '../../config/config';
 import { Candidate, ExtractionProvider, ProviderError, SttProvider, SttResult } from './ai.types';
 
 /** fetch có timeout + retry giới hạn (chỉ với lỗi tạm thời: mạng/429/5xx). */
-async function callWithRetry(
+export async function callWithRetry(
   cfg: AppConfig,
   label: string,
   doFetch: (signal: AbortSignal) => Promise<Response>,

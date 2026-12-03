@@ -1,3 +1,4 @@
+import '../../values/app_assets.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -43,6 +44,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
             if (ev == null) {
               return EmptyState(
                 icon: Icons.event_busy_rounded,
+                asset: AppAssets.emptyEvent,
                 title: 'home_no_event_title'.tr,
               );
             }
@@ -160,6 +162,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                     height: 220,
                     child: EmptyState(
                       icon: Icons.bar_chart_rounded,
+                      asset: AppAssets.emptyStats,
                       title: 'stats_empty'.tr,
                     ),
                   )

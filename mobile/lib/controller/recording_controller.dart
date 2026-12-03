@@ -16,6 +16,7 @@ import '../models/data_models/parsed_gift.dart';
 import '../models/ui_models/gift_status.dart';
 import '../repository/gift_repository.dart';
 import '../services/application/api_client.dart';
+import '../services/application/notification_service.dart';
 import '../services/application/speech_logic.dart';
 import 'event_controller.dart';
 import 'gift_controller.dart';
@@ -360,10 +361,17 @@ class RecordingController extends GetxController with WidgetsBindingObserver {
   }
 
   void _pauseListening() {
+    // Có chữ đang nói dở: gửi đi thay vì bỏ mất.
+    if (_turnOpen && _buffer.hasText) {
+      _closeTurn(send: true);
+      return;
+    }
     _turnOpen = false;
     _ticker?.cancel();
     _generation++;
-    _speech.cancel();
+    try {
+      _speech.cancel();
+    } catch (_) {}
     _buffer.reset();
     level.value = 0;
     speaking.value = false;
@@ -413,6 +421,24 @@ class RecordingController extends GetxController with WidgetsBindingObserver {
     // Chờ AI xử lý nốt (tối đa 40s) để màn kết quả có số liệu đầy đủ.
     await _queue.timeout(const Duration(seconds: 40), onTimeout: () {});
     state.value = RecState.idle;
+    await _notifyAdded();
+  }
+
+  /// Thông báo "Có tiền mừng mới" khi phiên nói kết thúc (bỏ qua nếu không có bản ghi nào xong).
+  Future<void> _notifyAdded() async {
+    try {
+      final done = items.where((x) => x.status != GiftStatus.failed && x.status != GiftStatus.processing).toList();
+      if (done.isEmpty || !Get.isRegistered<NotificationService>()) return;
+      await NotificationService.to.showGiftAdded(
+        prefs: Get.find<SettingsController>().notifPrefs,
+        eventName: _event?.name ?? '',
+        count: done.length,
+        totalVnd: done.fold<int>(0, (a, b) => a + b.amountVnd),
+        guests: done.length,
+      );
+    } catch (e) {
+      _log.warning('notify added failed: $e');
+    }
   }
 
   // --------------------------------------------------------- AI + lưu
@@ -436,7 +462,12 @@ class RecordingController extends GetxController with WidgetsBindingObserver {
 
   void _enqueue(String id) {
     _inFlight++;
-    _queue = _queue.then((_) => _process(id)).whenComplete(() => _inFlight--);
+    _queue = _queue
+        .then((_) => _process(id))
+        .catchError((Object e, StackTrace st) {
+          _log.error('process gift failed', e, st);
+        })
+        .whenComplete(() => _inFlight--);
   }
 
   Future<void> _process(String id) async {

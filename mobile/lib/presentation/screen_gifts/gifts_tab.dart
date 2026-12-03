@@ -1,8 +1,10 @@
+import '../../utils/date_fmt.dart';
+import '../../tour/tour_anchor.dart';
+import '../../tour/tour_steps.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
@@ -22,6 +24,7 @@ import '../common_components/dialogs.dart';
 import '../common_components/review_sheet.dart';
 import '../common_components/ui_kit.dart';
 import 'gift_filter_sheet.dart';
+import 'gift_sheets.dart';
 import 'quick_entry_sheet.dart';
 
 /// Mở một bản ghi: chờ xác nhận/lỗi -> sheet duyệt; còn lại -> màn sửa.
@@ -180,42 +183,20 @@ class _GiftsTabState extends State<GiftsTab> {
   // ------------------------------------------------------------- menu
 
   Future<void> _headerMenu() async {
-    final v = await Get.bottomSheet<String>(
-      SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 8),
-            ListTile(
-              leading: const Icon(Icons.select_all_rounded, color: AppColors.primary),
-              title: Text('list_select_all'.tr),
-              onTap: () => Get.back(result: 'all'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.pending_actions_rounded, color: AppColors.primary),
-              title: Text('list_only_pending'.tr),
-              onTap: () => Get.back(result: 'pending'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.sync_rounded, color: AppColors.primary),
-              title: Text('sync_now'.tr),
-              onTap: () => Get.back(result: 'sync'),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-      backgroundColor: AppColors.surface,
-    );
+    final v = await showGiftOptionsSheet(hasData: c.totalCount.value > 0);
     switch (v) {
-      case 'all':
-        c.selectAll();
-      case 'pending':
-        c.setFilter(c.filter.value.copyWith(status: GiftStatus.pendingReview));
-      case 'sync':
+      case GiftOption.sort:
+        await _pickSort(c.filter.value);
+      case GiftOption.export:
+        await Get.toNamed(RouteName.export);
+      case GiftOption.refresh:
         await giftC.reload();
         await c.reload();
         Toast.show('list_refreshed'.tr);
+      case GiftOption.guide:
+        await showGiftGuide();
+      case null:
+        break;
     }
   }
 
@@ -246,18 +227,8 @@ class _GiftsTabState extends State<GiftsTab> {
   }
 
   Future<void> _pickSort(GiftFilter f) async {
-    final v = await _pickFrom<GiftSort>(
-      title: 'chip_sort'.tr,
-      current: f.sort,
-      options: [
-        (GiftSort.newest, 'sort_newest'.tr),
-        (GiftSort.oldest, 'sort_oldest'.tr),
-        (GiftSort.amountDesc, 'sort_amount_desc'.tr),
-        (GiftSort.amountAsc, 'sort_amount_asc'.tr),
-        (GiftSort.nameAsc, 'sort_name'.tr),
-      ],
-    );
-    if (v != null) c.setFilter(f.copyWith(sort: v.$1));
+    final v = await showGiftSortSheet(f.sort);
+    if (v != null) c.setFilter(f.copyWith(sort: v));
   }
 
   /// Trả về (giá trị,) để phân biệt "chọn null (tất cả)" với "đóng sheet".
@@ -431,7 +402,7 @@ class _GiftsTabState extends State<GiftsTab> {
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 190),
                   children: [
-                    _searchRow(f),
+                    TourAnchor(id: TourAnchors.giftsSearch, child: _searchRow(f)),
                     const SizedBox(height: 10),
                     _chips(f),
                     const SizedBox(height: 10),
@@ -442,23 +413,24 @@ class _GiftsTabState extends State<GiftsTab> {
                         padding: EdgeInsets.all(30),
                         child: Center(child: CircularProgressIndicator()),
                       )
-                    else if (items.isEmpty)
+                    else if (items.isEmpty && f.hasAny)
                       SizedBox(
                         height: 280,
                         child: EmptyState(
                           icon: Icons.inbox_outlined,
-                          title: f.hasAny
-                              ? 'gifts_no_result'.tr
-                              : 'gifts_empty_title'.tr,
-                          message: f.hasAny ? null : 'gifts_empty_msg'.tr,
-                          actionLabel: f.hasAny ? 'filter_reset'.tr : null,
-                          onAction: f.hasAny
-                              ? () {
-                                  _search.clear();
-                                  c.setFilter(const GiftFilter());
-                                }
-                              : null,
+                          title: 'gifts_no_result'.tr,
+                          actionLabel: 'filter_reset'.tr,
+                          onAction: () {
+                            _search.clear();
+                            c.setFilter(const GiftFilter());
+                          },
                         ),
+                      )
+                    else if (items.isEmpty)
+                      GiftsEmptyState(
+                        onVoice: () => guardActiveEvent(() => Get.toNamed(RouteName.recording)),
+                        onManual: () => guardActiveEvent(() => Get.toNamed(RouteName.giftEdit)),
+                        onScan: () => guardActiveEvent(() => Get.toNamed(RouteName.scan)),
                       )
                     else
                       ..._groups(items),
@@ -515,10 +487,13 @@ class _GiftsTabState extends State<GiftsTab> {
             onPressed: () => Get.toNamed(RouteName.export),
           ),
         ),
-        IconButton(
-          tooltip: 'more'.tr,
-          icon: const Icon(Icons.more_vert_rounded),
-          onPressed: _headerMenu,
+        TourAnchor(
+          id: TourAnchors.giftsMenu,
+          child: IconButton(
+            tooltip: 'more'.tr,
+            icon: const Icon(Icons.more_vert_rounded),
+            onPressed: _headerMenu,
+          ),
         ),
       ],
     ),
@@ -762,7 +737,7 @@ class _GiftsTabState extends State<GiftsTab> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final diff = today.difference(d).inDays;
-    final date = DateFormat('dd/MM/yyyy').format(d);
+    final date = DateFmt.date(d);
     final label = diff == 0
         ? '${'day_today'.tr} - $date'
         : (diff == 1 ? '${'day_yesterday'.tr} - $date' : date);
@@ -891,7 +866,7 @@ class _GiftsTabState extends State<GiftsTab> {
                   StatusPill(label: chip.$1, color: chip.$2, bg: chip.$3)
                 else
                   Text(
-                    DateFormat('HH:mm').format(g.createdAt),
+                    DateFmt.time(g.createdAt),
                     style: TextStyle(
                       color: AppColors.textSecondary,
                       fontSize: 12,

@@ -290,11 +290,11 @@ class _QuickEntrySheetState extends State<QuickEntrySheet> {
                   inputFormatters: [MoneyInputFormatter()],
                   errorText: _amountErr,
                   onChanged: (_) => setState(() => _amountErr = null),
-                  suffix: const Padding(
+                  suffix: Padding(
                     padding: EdgeInsets.only(right: 16),
                     child: Center(
                       widthFactor: 1,
-                      child: Text('đ',
+                      child: Text('currency_suffix'.tr,
                           style: TextStyle(fontWeight: FontWeight.w800)),
                     ),
                   ),

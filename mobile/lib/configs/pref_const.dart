@@ -4,6 +4,12 @@ class PrefConst {
 
   static const String language = 'language';
   static const String followSystemLanguage = 'follow_system_language';
+  static const String languageChosen = 'language_chosen';
+  static const String tourSeen = 'tour_seen';
+  static const String rateLastPromptAt = 'rate_last_prompt_at';
+  static const String rateStoreOpenedAt = 'rate_store_opened_at';
+  static const String appOpenCount = 'app_open_count';
+  static const String iapDemoPlan = 'iap_demo_plan';
   static const String onboardingSeen = 'onboarding_seen';
   static const String activeEventId = 'active_event_id';
   static const String deviceId = 'device_id';
@@ -19,4 +25,15 @@ class PrefConst {
   static const String serverUrl = 'server_url';
   static const String accountEmail = 'account_email';
   static const String lastSyncAt = 'last_sync_at';
+  static const String notifEnabled = 'notif_enabled';
+  static const String remindEvent = 'notif_remind_event';
+  static const String remindTask = 'notif_remind_task';
+  static const String remindEnvelope = 'notif_remind_envelope';
+  static const String periodicReport = 'notif_periodic_report';
+  static const String notifVibrate = 'notif_vibrate';
+  static const String notifSound = 'notif_sound';
+  static const String quietOn = 'notif_quiet_on';
+  static const String quietStart = 'notif_quiet_start';
+  static const String quietEnd = 'notif_quiet_end';
+  static const String quietDays = 'notif_quiet_days';
 }

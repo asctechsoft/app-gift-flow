@@ -124,6 +124,8 @@ class PrimaryButton extends StatelessWidget {
                     child: Text(
                       label,
                       textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
@@ -608,8 +610,11 @@ class EmptyState extends StatelessWidget {
     this.message,
     this.actionLabel,
     this.onAction,
+    this.asset,
   });
   final IconData icon;
+  /// Hình minh hoạ 3D thay cho biểu tượng tròn (nếu có).
+  final String? asset;
   final String title;
   final String? message;
   final String? actionLabel;
@@ -622,15 +627,18 @@ class EmptyState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 84,
-                height: 84,
-                decoration: BoxDecoration(
-                  color: AppColors.chip,
-                  shape: BoxShape.circle,
+              if (asset != null)
+                Image.asset(asset!, height: 124, fit: BoxFit.contain)
+              else
+                Container(
+                  width: 84,
+                  height: 84,
+                  decoration: BoxDecoration(
+                    color: AppColors.chip,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, size: 40, color: AppColors.primary),
                 ),
-                child: Icon(icon, size: 40, color: AppColors.primary),
-              ),
               const SizedBox(height: 16),
               Text(
                 title,

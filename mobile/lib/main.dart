@@ -1,3 +1,5 @@
+import 'controller/envelope_scan_controller.dart';
+import 'services/application/envelope_ai_service.dart';
 import 'dart:async';
 
 import 'package:asc_common/asc_common.dart';
@@ -6,9 +8,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:get/get.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-import 'configs/pref_const.dart';
+import 'services/application/app_lifecycle_service.dart';
+import 'services/storage/pref_store.dart';
+import 'tour/tour_controller.dart';
+import 'tour/tour_overlay.dart';
+import 'utils/app_localize.dart';
 import 'controller/event_controller.dart';
 import 'controller/gift_list_controller.dart';
 import 'controller/invitation_controller.dart';
@@ -33,8 +38,6 @@ import 'values/app_pages.dart';
 import 'values/app_theme.dart';
 import 'values/route_name.dart';
 
-const List<Locale> kSupportedLocales = [Locale('vi', 'VN'), Locale('en', 'US')];
-
 final AscLogger _log = AscLogger();
 
 Future<void> main() async {
@@ -49,10 +52,10 @@ Future<void> main() async {
           statusBarIconBrightness: Brightness.dark,
         ),
       );
+      await PrefStore.init();
       await initializeDateFormatting();
       await _setupLocale();
       _hideNavigationBar();
-      WidgetsBinding.instance.addObserver(_SystemUiObserver());
       await ApiClient.loadBaseUrl();
       await _setupDependencies();
       runApp(const GiftFlowApp());
@@ -61,26 +64,19 @@ Future<void> main() async {
   );
 }
 
-/// Mặc định tiếng Việt (MVP); người dùng đổi được trong Cài đặt.
+/// Ngôn ngữ: lựa chọn đã lưu -> ngôn ngữ máy -> tiếng Anh (xem AppLocalize).
 Future<void> _setupLocale() async {
-  AscLocale.configure(
-    supportedLocales: kSupportedLocales,
-    languagePrefKey: PrefConst.language,
-    followSystemPrefKey: PrefConst.followSystemLanguage,
-  );
-  final p = await SharedPreferences.getInstance();
-  final saved = p.getString(PrefConst.language);
-  final locale = saved == 'en_US' || saved == 'en'
-      ? const Locale('en', 'US')
-      : const Locale('vi', 'VN');
-  await AscLocale.setAppLocale(locale);
-  await AscLocale.loadTranslations();
+  await AppLocalize.ensureConfigured();
+  await AppLocalize.loadTranslations();
 }
 
 /// Đăng ký repository / service / controller dùng toàn app.
 Future<void> _setupDependencies() async {
   await AppCheckService.init(); // Firebase + App Check (không chặn app nếu lỗi)
+  Get.put(AppLifecycleService(), permanent: true);
+  Get.put(TourController(), permanent: true);
   final api = Get.put(ApiClient(), permanent: true);
+  Get.put(EnvelopeScanController(EnvelopeAiService(api)), permanent: true);
   final outbox = Get.put(OutboxRepository(), permanent: true);
   final events = Get.put(EventRepository(outbox), permanent: true);
   final gifts = Get.put(GiftRepository(outbox), permanent: true);
@@ -115,6 +111,7 @@ Future<void> _setupDependencies() async {
   );
   Get.put(GoogleAuthService(api, settings, sync), permanent: true);
   Get.put(ShellController(), permanent: true);
+  _bindSystemUi(settings);
 }
 
 class GiftFlowApp extends StatelessWidget {
@@ -127,8 +124,8 @@ class GiftFlowApp extends StatelessWidget {
         theme: AppTheme.current,
         themeMode: ThemeMode.light,
         locale: AscLocale.getAppLocale(),
-        fallbackLocale: const Locale('en', 'US'),
-        supportedLocales: kSupportedLocales,
+        fallbackLocale: AppLocalize.fallbackLocale,
+        supportedLocales: AppLocalize.translatedLocales,
         localizationsDelegates: const [
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
@@ -146,7 +143,7 @@ class GiftFlowApp extends StatelessWidget {
                 maxScaleFactor: 1.3,
               ),
             ),
-            child: child ?? const SizedBox.shrink(),
+            child: TourOverlay(child: child ?? const SizedBox.shrink()),
           );
         },
       );
@@ -160,21 +157,12 @@ void _hideNavigationBar() {
   );
 }
 
-class _SystemUiObserver with WidgetsBindingObserver {
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _hideNavigationBar();
-  }
-
-  @override
-  void didChangePlatformBrightness() {
-    final s = Get.find<SettingsController>();
-    if (s.themeMode.value == ThemeModeKey.system) ThemeService.change(ThemeModeKey.system);
-  }
-
-  @override
-  void didChangeMetrics() {
-    // Bàn phím đóng/mở có thể làm thanh điều hướng hiện lại.
-    _hideNavigationBar();
-  }
+/// Thanh điều hướng / giao diện hệ thống: gắn vào AppLifecycleService (một observer duy nhất).
+void _bindSystemUi(SettingsController settings) {
+  final life = AppLifecycleService.to;
+  life.addResumedListener(_hideNavigationBar);
+  life.addMetricsListener(_hideNavigationBar); // bàn phím đóng/mở có thể làm thanh điều hướng hiện lại
+  life.addBrightnessListener(() {
+    if (settings.themeMode.value == ThemeModeKey.system) ThemeService.change(ThemeModeKey.system);
+  });
 }

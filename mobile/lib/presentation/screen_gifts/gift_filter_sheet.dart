@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../controller/gift_list_controller.dart';
+import '../../models/ui_models/gift_status.dart';
 import '../../repository/gift_filter.dart';
 import '../../utils/money.dart';
 import '../../utils/toast_utils.dart';
@@ -150,6 +151,7 @@ class _FilterSheetState extends State<_FilterSheet> {
     _update(
       _f.copyWith(
         eventType: null,
+        relationship: null,
         from: null,
         to: null,
         minAmount: null,
@@ -215,13 +217,13 @@ class _FilterSheetState extends State<_FilterSheet> {
                 shrinkWrap: true,
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
                 children: [
-                  _section('filter_type'.tr, _typeRow()),
-                  const SizedBox(height: 10),
-                  _section('filter_event'.tr, _eventList()),
-                  const SizedBox(height: 10),
                   _section('filter_time'.tr, _timeChips()),
                   const SizedBox(height: 10),
+                  _section('chip_relationship'.tr, _relationChips()),
+                  const SizedBox(height: 10),
                   _section('filter_amount'.tr, _amountRow()),
+                  const SizedBox(height: 10),
+                  _section('filter_event'.tr, _eventList()),
                 ],
               ),
             ),
@@ -271,72 +273,6 @@ class _FilterSheetState extends State<_FilterSheet> {
         const SizedBox(height: 10),
         child,
       ],
-    ),
-  );
-
-  Widget _typeRow() => Row(
-    children: [
-      Expanded(
-        child: _selectable(
-          selected: true,
-          icon: Icons.mail_outline_rounded,
-          label: 'filter_received'.tr,
-          onTap: () {},
-        ),
-      ),
-      const SizedBox(width: 10),
-      Expanded(
-        child: Opacity(
-          opacity: 0.5,
-          child: _selectable(
-            selected: false,
-            icon: Icons.card_giftcard_rounded,
-            label: 'filter_given'.tr,
-            onTap: () => Toast.show('filter_given_soon'.tr),
-          ),
-        ),
-      ),
-    ],
-  );
-
-  Widget _selectable({
-    required bool selected,
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) => GestureDetector(
-    onTap: onTap,
-    child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
-      decoration: BoxDecoration(
-        color: selected ? AppColors.chip : AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: selected ? AppColors.primary : AppColors.border,
-          width: selected ? 1.5 : 1,
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (selected)
-            const Icon(Icons.check_rounded, color: AppColors.primary, size: 18),
-          if (selected) const SizedBox(width: 4),
-          Icon(icon, color: AppColors.primary, size: 18),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              label,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: selected ? AppColors.primary : AppColors.text,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
-            ),
-          ),
-        ],
-      ),
     ),
   );
 
@@ -394,6 +330,56 @@ class _FilterSheetState extends State<_FilterSheet> {
     );
   }
 
+  /// Chip quan hệ: Tất cả + các nhóm gợi ý + nhóm người dùng đã nhập.
+  Widget _relationChips() {
+    final names = <String>[
+      ...kRelationshipPresets,
+      for (final r in widget.c.relationships)
+        if (!kRelationshipPresets.contains(r)) r,
+    ];
+    Widget chip(String label, String? value) {
+      final sel = _f.relationship == value;
+      return GestureDetector(
+        onTap: () => _update(_f.copyWith(relationship: value)),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            color: sel ? AppColors.primary : AppColors.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: sel ? AppColors.primary : AppColors.border),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (sel) ...[
+                const Icon(Icons.check_rounded, size: 15, color: Colors.white),
+                const SizedBox(width: 4),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  color: sel ? Colors.white : AppColors.text,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        chip('filter_all'.tr, null),
+        for (final r in names) chip(r, r),
+        chip('rel_other'.tr, ''),
+      ],
+    );
+  }
+
   Widget _timeChips() => Wrap(
     spacing: 8,
     runSpacing: 8,
@@ -438,9 +424,9 @@ class _FilterSheetState extends State<_FilterSheet> {
 
   Widget _amountRow() => Row(
     children: [
-      Expanded(child: _amountField('filter_from'.tr, _min, '0 đ')),
+      Expanded(child: _amountField('filter_from'.tr, _min, '0 ${Money.suffix}')),
       const SizedBox(width: 12),
-      Expanded(child: _amountField('filter_to'.tr, _max, '100.000.000 đ')),
+      Expanded(child: _amountField('filter_to'.tr, _max, Money.format(100000000))),
     ],
   );
 

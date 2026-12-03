@@ -129,6 +129,30 @@ class GiftController extends GetxController {
     return g;
   }
 
+  /// Chỉ có TÊN (quét phong bì, chưa nhập tiền): lưu thành bản ghi chờ xác nhận để bổ sung số tiền sau.
+  Future<GiftRecord> addNameOnly({
+    required String name,
+    String? relationship,
+    String? note,
+    String side = GiftSide.mine,
+  }) async {
+    final g = GiftRecord(
+      id: _uuid.v4(),
+      eventId: eventId!,
+      guestName: name.trim(),
+      relationship: _clean(relationship),
+      amountVnd: 0,
+      note: _clean(note),
+      side: side,
+      status: GiftStatus.pendingReview,
+      source: GiftSource.manual,
+    );
+    await _repo.save(g);
+    _sync.schedule();
+    await reload();
+    return g;
+  }
+
   Future<void> updateGift(
     GiftRecord g, {
     required String name,

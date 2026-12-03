@@ -394,6 +394,7 @@ class GiftRepository {
       GiftSort.amountDesc => 'g.amount_vnd DESC, g.created_at DESC',
       GiftSort.amountAsc => 'g.amount_vnd ASC, g.created_at DESC',
       GiftSort.nameAsc => 'g.search_key ASC, g.created_at DESC',
+      GiftSort.nameDesc => 'g.search_key DESC, g.created_at DESC',
     };
     final rows = await (await _db).rawQuery(
       '''SELECT g.*, e.name AS event_name, e.type AS event_type

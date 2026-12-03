@@ -1,3 +1,4 @@
+import '../../values/app_assets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -138,6 +139,7 @@ class _ExportScreenState extends State<ExportScreen> {
         child: ev == null
             ? EmptyState(
                 icon: Icons.event_busy_rounded,
+                asset: AppAssets.emptyEvent,
                 title: 'home_no_event_title'.tr,
               )
             : ListView(

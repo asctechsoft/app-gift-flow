@@ -108,6 +108,7 @@ class ExportService {
     final bytes = ex.encode();
     if (bytes == null) throw StateError('excel encode failed');
     final dir = await getTemporaryDirectory();
+    await cleanup(dir); // xóa các file xuất cũ (chứa tên khách + số tiền)
     final safe = event.name
         .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), '_')
         .replaceAll(RegExp(r'^_+|_+$'), '');
@@ -115,6 +116,19 @@ class ExportService {
     final file = File('${dir.path}/GiftFlow_${safe}_$stamp.xlsx');
     await file.writeAsBytes(bytes, flush: true);
     return ExportResult(file.path, gifts.length, total);
+  }
+
+  /// Xóa các file GiftFlow_*.xlsx còn trong thư mục tạm.
+  static Future<void> cleanup([Directory? dir]) async {
+    try {
+      final d = dir ?? await getTemporaryDirectory();
+      await for (final f in d.list()) {
+        final name = f.uri.pathSegments.last;
+        if (f is File && name.startsWith('GiftFlow_') && name.endsWith('.xlsx')) {
+          await f.delete();
+        }
+      }
+    } catch (_) {}
   }
 
   Future<void> share(ExportResult r, {String? subject}) async {

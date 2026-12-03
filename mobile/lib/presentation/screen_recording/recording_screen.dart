@@ -1,3 +1,4 @@
+import '../../values/app_assets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -445,6 +446,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
           Expanded(
             child: EmptyState(
               icon: Icons.event_busy_rounded,
+              asset: AppAssets.emptyEvent,
               title: 'need_event_first'.tr,
               actionLabel: 'event_create'.tr,
               onAction: () {

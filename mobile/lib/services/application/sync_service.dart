@@ -67,7 +67,7 @@ class SyncService extends GetxService {
     // Server tạm không với tới (đổi URL, backend khởi động lại...): tự thử lại
     // định kỳ để không kẹt ở "ngoại tuyến" tới khi đổi mạng.
     _retryTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (!online.value) sync();
+      if (!online.value || pendingCount.value > 0) sync();
     });
     await refreshPending();
     return this;
@@ -91,8 +91,13 @@ class SyncService extends GetxService {
     _debounce = Timer(const Duration(seconds: 2), sync);
   }
 
+  bool _dirty = false;
+
   Future<void> sync({bool force = false}) async {
-    if (syncing.value) return;
+    if (syncing.value) {
+      _dirty = true; // có thay đổi lúc đang sync: chạy lại ngay sau khi xong
+      return;
+    }
     if (force) await _outbox.resetAttempts();
     syncing.value = true;
     lastError.value = null;
@@ -135,6 +140,10 @@ class SyncService extends GetxService {
     } finally {
       syncing.value = false;
       await refreshPending();
+      if (_dirty) {
+        _dirty = false;
+        scheduleMicrotask(sync);
+      }
     }
   }
 

@@ -61,6 +61,11 @@ dependencies:
   flutter_local_notifications: ^19.5.0
   timezone: ^0.10.1
   home_widget: ^0.10.0
+  camera: ^0.12.2
+  photo_manager: ^3.12.0
+  image: ^4.3.0
+  in_app_review: ^2.0.12
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:
@@ -86,9 +91,24 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
+    - assets/images/webp/
     - assets/images/png/
     - lib/xml_strings/values/
     - lib/xml_strings/values-vi/
+    - lib/xml_strings/values-fa/
+    - lib/xml_strings/values-ar/
+    - lib/xml_strings/values-tr/
+    - lib/xml_strings/values-ru/
+    - lib/xml_strings/values-it/
+    - lib/xml_strings/values-pt/
+    - lib/xml_strings/values-es/
+    - lib/xml_strings/values-de/
+    - lib/xml_strings/values-fr/
+    - lib/xml_strings/values-id/
+    - lib/xml_strings/values-zh-rTW/
+    - lib/xml_strings/values-zh-rCN/
+    - lib/xml_strings/values-ja/
+    - lib/xml_strings/values-ko/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

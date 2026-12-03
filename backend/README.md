@@ -32,6 +32,8 @@ Bản phát hành dùng domain HTTPS, không dùng IP.
 ## Endpoint chính
 `POST /v1/auth/guest|refresh` · `GET /v1/me` · `events` CRUD (+`PUT` upsert cho sync) · `events/:id/gifts` · `gifts/:id` (+`PUT`, `/confirm`) · `POST /v1/voice/segments` · `GET /v1/events/:id/stats` · `POST /v1/events/:id/exports` + `GET /v1/exports/:id` · `/health/live|ready`. Chi tiết: Swagger `/docs`, `/docs/openapi.json`.
 
+`POST /v1/ai/read-envelope` `{image_base64, mime?: image/jpeg|image/png, locale?: "vi"}` -> `{names:[{name,confidence}] (tối đa 3), best_name, relationship_guess, has_amount_text}`: chỉ đọc TÊN người tặng từ ảnh phong bì (không trả số tiền; ảnh giải mã <= 2.5MB, lỗi 413 `image_too_large`; cùng JWT/App Check/quota/trần AI ngày như parse-gift; model vision cấu hình bằng `AI_VISION_MODEL`, mặc định `LLM_MODEL`).
+
 `PUT /v1/events/:id`, `PUT /v1/gifts/:id` là endpoint upsert idempotent (last-write-wins theo `updated_at`) mà outbox của app dùng — bổ sung ngoài danh sách tối thiểu trong blueprint.
 
 ## Quy tắc đã cài đặt

@@ -25,6 +25,13 @@ export interface ExtractionProvider {
   extract(transcript: string): Promise<Candidate>;
 }
 
+/** Đọc ảnh phong bì: trả văn bản thô của model (JSON mong đợi; parse phòng thủ ở AiService). */
+export interface VisionProvider {
+  readonly name: string;
+  readEnvelope(imageBase64: string, mime: string): Promise<string>;
+}
+
+export const VISION_PROVIDER = 'VISION_PROVIDER';
 export const STT_PROVIDER = 'STT_PROVIDER';
 export const EXTRACTION_PROVIDER = 'EXTRACTION_PROVIDER';
 

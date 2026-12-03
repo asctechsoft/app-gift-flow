@@ -1,3 +1,7 @@
+import '../dialogs/rate_app_dialog.dart';
+import '../../tour/tour_anchor.dart';
+import '../../tour/tour_steps.dart';
+import 'package:asc_common/asc_common.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -7,6 +11,8 @@ import '../../services/application/google_auth_service.dart';
 import '../../services/application/sync_service.dart';
 import '../../services/application/theme_service.dart';
 import '../../utils/toast_utils.dart';
+import '../../tour/tour_controller.dart';
+import '../screen_shell/shell_screen.dart';
 import '../../values/app_colors.dart';
 import '../../values/route_name.dart';
 import '../common_components/components.dart';
@@ -17,43 +23,7 @@ import '../common_components/ui_kit.dart';
 class SettingsTab extends StatelessWidget {
   const SettingsTab({super.key});
 
-  Future<void> _language(SettingsController s) async {
-    await Get.bottomSheet<void>(
-      SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'language'.tr,
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-                ),
-              ),
-            ),
-            for (final l in const [
-              (Locale('vi', 'VN'), 'Tiếng Việt'),
-              (Locale('en', 'US'), 'English'),
-            ])
-              ListTile(
-                title: Text(l.$2),
-                trailing: s.locale.value.languageCode == l.$1.languageCode
-                    ? const Icon(Icons.check_rounded, color: AppColors.primary)
-                    : null,
-                onTap: () async {
-                  await s.setLanguage(l.$1);
-                  Get.back();
-                },
-              ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-      backgroundColor: AppColors.surface,
-    );
-  }
+  void _language() => Get.toNamed(RouteName.language, arguments: {'fromSettings': true});
 
   Future<void> _logout(SettingsController s) async {
     final ok = await confirmDialog(
@@ -74,6 +44,7 @@ class SettingsTab extends StatelessWidget {
     return SafeArea(
       bottom: false,
       child: ListView(
+      cacheExtent: 4000, // dựng sẵn mọi mục để tour tìm được điểm neo
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 130),
         children: [
           Row(
@@ -160,7 +131,25 @@ class SettingsTab extends StatelessWidget {
             child: Column(
               children: [
                 _Row(
-                  icon: Icons.notifications_none_rounded,
+                  tourId: TourAnchors.settingsPremium,
+                  icon: Icons.workspace_premium_rounded,
+                  title: 'iap_title'.tr,
+                  subtitle: 'iap_row_sub'.tr,
+                  onTap: () => Get.toNamed(RouteName.premium),
+                ),
+                const _Sep(),
+                TourAnchor(
+                  id: TourAnchors.settingsNotif,
+                  child: _Row(
+                    icon: Icons.notifications_none_rounded,
+                    title: 'notif_settings_title'.tr,
+                    subtitle: 'notif_settings_row_sub'.tr,
+                    onTap: () => Get.toNamed(RouteName.notifSettings),
+                  ),
+                ),
+                const _Sep(),
+                _Row(
+                  icon: Icons.mic_none_rounded,
                   title: 'set_recording'.tr,
                   subtitle: 'set_recording_sub'.tr,
                   onTap: () => Get.toNamed(RouteName.recordingOptions),
@@ -190,13 +179,24 @@ class SettingsTab extends StatelessWidget {
                 const _Sep(),
                 Obx(
                   () => _Row(
+                    tourId: TourAnchors.settingsLanguage,
                     icon: Icons.language_rounded,
                     title: 'language'.tr,
-                    subtitle: s.locale.value.languageCode == 'vi'
-                        ? 'Tiếng Việt'
-                        : 'English',
-                    onTap: () => _language(s),
+                    subtitle: LanguageNames.nativeName(s.locale.value),
+                    onTap: _language,
                   ),
+                ),
+                const _Sep(),
+                _Row(
+                  icon: Icons.tour_rounded,
+                  title: 'tour_replay'.tr,
+                  subtitle: 'tour_replay_sub'.tr,
+                  onTap: () async {
+                    await TourController.to.resetAll();
+                    Get.find<ShellController>().go(0);
+                    await Future<void>.delayed(const Duration(milliseconds: 500));
+                    TourController.to.startTab(0, force: true);
+                  },
                 ),
                 const _Sep(),
                 _ThemeRow(s),
@@ -230,7 +230,7 @@ class SettingsTab extends StatelessWidget {
                     size: 20,
                     color: AppColors.textSecondary,
                   ),
-                  onTap: () => Toast.show('set_rate_soon'.tr),
+                  onTap: showRateAppDialog,
                 ),
                 const _Sep(),
                 _Row(
@@ -312,7 +312,9 @@ class _Row extends StatelessWidget {
     required this.onTap,
     this.subtitle,
     this.trailing,
+    this.tourId,
   });
+  final String? tourId;
   final IconData icon;
   final String title;
   final String? subtitle;
@@ -320,7 +322,12 @@ class _Row extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) {
+    final row = _build();
+    return tourId == null ? row : TourAnchor(id: tourId!, child: row);
+  }
+
+  Widget _build() => InkWell(
     onTap: onTap,
     borderRadius: BorderRadius.circular(16),
     child: Padding(

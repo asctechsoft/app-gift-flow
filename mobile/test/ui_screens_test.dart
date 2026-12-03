@@ -11,6 +11,12 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:gift_flow/controller/language_controller.dart';
+import 'package:gift_flow/presentation/dialogs/rate_app_dialog.dart';
+import 'package:gift_flow/presentation/screens_iap/premium_screen.dart';
+import 'package:gift_flow/presentation/screens_onboarding/language_screen.dart';
+import 'package:gift_flow/services/storage/pref_store.dart';
+import 'package:gift_flow/utils/app_localize.dart';
 import 'package:gift_flow/controller/event_controller.dart';
 import 'package:gift_flow/controller/gift_controller.dart';
 import 'package:gift_flow/controller/gift_list_controller.dart';
@@ -292,6 +298,38 @@ void main() {
         await t.pump(const Duration(milliseconds: 700));
       },
     );
+  });
+
+  testWidgets('Chọn ngôn ngữ', (t) async {
+    await t.runAsync(PrefStore.init);
+    Get.put(LanguageController(fromSettings: true));
+    await pumpShot(t, const LanguageScreen(), 'language');
+    expect(Get.find<LanguageController>().languages.length, 16);
+    Get.delete<LanguageController>();
+  });
+
+  testWidgets('Premium (IAP demo)', (t) async {
+    await t.runAsync(PrefStore.init);
+    await pumpShot(t, const PremiumScreen(), 'premium');
+  });
+
+  testWidgets('Dialog đánh giá app', (t) async {
+    await pumpShot(
+      t,
+      const HomeTab(),
+      'rate',
+      after: () async {
+        showRateAppDialog();
+        await t.pump(const Duration(milliseconds: 1500));
+      },
+    );
+  });
+
+  test('AppLocalize.resolve chọn đúng ngôn ngữ', () {
+    expect(AppLocalize.resolve(const Locale('zh', 'TW')), const Locale('zh', 'TW'));
+    expect(AppLocalize.resolve(const Locale('zh', 'HK')).languageCode, 'zh');
+    expect(AppLocalize.resolve(const Locale('xx')), const Locale('en', 'US'));
+    expect(AppLocalize.translatedLocales.length, 16);
   });
 
   test('Kế hoạch: tổng hợp ngân sách + khách từ SQLite', () async {

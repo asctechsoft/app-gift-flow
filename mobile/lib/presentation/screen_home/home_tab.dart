@@ -1,6 +1,7 @@
+import '../../tour/tour_anchor.dart';
+import '../../tour/tour_steps.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../controller/event_controller.dart';
 import '../../controller/gift_controller.dart';
@@ -14,7 +15,6 @@ import '../../values/app_colors.dart';
 import '../../values/route_name.dart';
 import '../common_components/components.dart';
 import '../common_components/ui_kit.dart';
-import '../screen_gifts/quick_entry_sheet.dart';
 import '../screen_invitations/invitation_entry_card.dart';
 import '../screen_plan/plan_entry_card.dart';
 import '../screen_shell/shell_screen.dart';
@@ -65,10 +65,9 @@ class HomeTab extends StatelessWidget {
           await sync.sync();
         },
         child: ListView(
+          cacheExtent: 4000, // dựng sẵn mọi mục để tour tìm được điểm neo ở phía dưới
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 130),
           children: [
-            _header(sync, gifts, shell),
-            const SizedBox(height: 10),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -91,6 +90,8 @@ class HomeTab extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         'home_tagline'.tr,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.textSecondary,
                           fontSize: 13.5,
@@ -99,7 +100,7 @@ class HomeTab extends StatelessWidget {
                     ],
                   ),
                 ),
-                const HeaderBadge(main: '🎁', sub: ['✨', '💜', '🎀']),
+                _bell(),
               ],
             ),
             const SizedBox(height: 10),
@@ -124,9 +125,12 @@ class HomeTab extends StatelessWidget {
               }
               final ev = events.active.value;
               if (ev == null) {
-                return SoftCard(
+                return TourAnchor(
+                  id: TourAnchors.homeEvent,
+                  child: SoftCard(
                   child: EmptyState(
                     icon: Icons.event_outlined,
+                    asset: AppAssets.emptyEvent,
                     title: 'home_no_event'.tr,
                     message: 'home_no_event_msg'.tr,
                     actionLabel: 'event_create'.tr,
@@ -135,11 +139,12 @@ class HomeTab extends StatelessWidget {
                       arguments: {'first': true},
                     ),
                   ),
+                  ),
                 );
               }
               return Column(
                 children: [
-                  _eventCard(ev),
+                  TourAnchor(id: TourAnchors.homeEvent, child: _eventCard(ev)),
                   const SizedBox(height: 14),
                   _totalCard(gifts),
                   const SizedBox(height: 12),
@@ -163,56 +168,18 @@ class HomeTab extends StatelessWidget {
     );
   }
 
-  Widget _header(SyncService sync, GiftController gifts, ShellController shell) {
-    return Row(
-      children: [
-        Image.asset(AppAssets.logo, width: 38, height: 38),
-        const SizedBox(width: 8),
-        const Text(
-          'GiftFlow',
-          style: TextStyle(
-            fontSize: 21,
-            fontWeight: FontWeight.w800,
-            color: AppColors.primary,
-          ),
-        ),
-        const SizedBox(width: 6),
-        const AiBadge(),
-        const Spacer(),
-        // Chuông: số bản ghi đang chờ xác nhận -> mở danh sách.
-        Obx(() {
-          final n = gifts.stats.value.pendingCount;
-          return IconButton(
-            tooltip: 'home_pending_tip'.tr,
-            onPressed: () => shell.go(2),
-            icon: Badge(
-              isLabelVisible: n > 0,
-              backgroundColor: AppColors.danger,
-              label: Text('$n'),
-              child: const Icon(Icons.notifications_none_rounded),
-            ),
-          );
-        }),
-        Obx(() {
-          final pending = sync.pendingCount.value;
-          return IconButton(
-            tooltip: 'sync_status'.tr,
-            onPressed: () => Get.toNamed(RouteName.backup),
-            icon: Badge(
-              isLabelVisible: pending > 0,
-              label: Text('$pending'),
-              child: Icon(
-                sync.online.value
-                    ? Icons.cloud_done_outlined
-                    : Icons.cloud_off_rounded,
-                color: sync.online.value ? AppColors.text : AppColors.warning,
-              ),
-            ),
-          );
-        }),
-      ],
-    );
-  }
+  /// Chuông: mở màn Cài đặt thông báo.
+  Widget _bell() => Material(
+    color: AppColors.surface,
+    shape: const CircleBorder(),
+    elevation: 1,
+    shadowColor: AppColors.primary.withValues(alpha: 0.25),
+    child: IconButton(
+      tooltip: 'notif_settings_title'.tr,
+      onPressed: () => Get.toNamed(RouteName.notifSettings),
+      icon: const Icon(Icons.notifications_none_rounded),
+    ),
+  );
 
   Widget _eventCard(dynamic ev) {
     final ph = phaseStyle(ev.phaseOn(DateTime.now()));
@@ -518,6 +485,9 @@ class HomeTab extends StatelessWidget {
     );
   });
 
+  Widget _maybeAnchor(String? id, Widget child) =>
+      id == null ? child : TourAnchor(id: id, child: child);
+
   Widget _actions(ShellController shell) {
     Widget tile({
       required IconData icon,
@@ -526,8 +496,9 @@ class HomeTab extends StatelessWidget {
       Color tint = AppColors.primary,
       Color? bg,
       bool ai = false,
+      String? anchor,
     }) => Expanded(
-      child: GestureDetector(
+      child: _maybeAnchor(anchor, GestureDetector(
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
@@ -567,7 +538,7 @@ class HomeTab extends StatelessWidget {
             ],
           ),
         ),
-      ),
+      )),
     );
 
     return SoftCard(
@@ -583,6 +554,7 @@ class HomeTab extends StatelessWidget {
               tile(
                 icon: Icons.mic_rounded,
                 label: 'act_voice'.tr,
+                anchor: TourAnchors.actVoice,
                 ai: true,
                 bg: const Color(0xFFFFE7F1),
                 tint: const Color(0xFFE0457B),
@@ -592,6 +564,7 @@ class HomeTab extends StatelessWidget {
               tile(
                 icon: Icons.playlist_add_rounded,
                 label: 'act_manual'.tr,
+                anchor: TourAnchors.actManual,
                 onTap: () {
                   if (_needEvent()) return;
                   Get.toNamed(RouteName.giftEdit);
@@ -601,21 +574,23 @@ class HomeTab extends StatelessWidget {
               tile(
                 icon: Icons.document_scanner_outlined,
                 label: 'act_scan'.tr,
+                anchor: TourAnchors.actScan,
                 onTap: () {
                   if (_needEvent()) return;
-                  showQuickEntry(scanSource: ImageSource.gallery);
+                  Get.toNamed(RouteName.scan);
                 },
               ),
               const SizedBox(width: 8),
               tile(
-                icon: Icons.photo_camera_outlined,
-                label: 'act_camera'.tr,
+                icon: Icons.photo_library_outlined,
+                label: 'act_gallery'.tr,
+                anchor: TourAnchors.actGallery,
                 ai: true,
                 bg: const Color(0xFFDDEBFF),
                 tint: const Color(0xFF3A6FE0),
                 onTap: () {
                   if (_needEvent()) return;
-                  showQuickEntry(scanSource: ImageSource.camera);
+                  Get.toNamed(RouteName.scanGallery);
                 },
               ),
             ],
@@ -644,7 +619,7 @@ class HomeTab extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const Text('📊', style: TextStyle(fontSize: 38)),
+            Image.asset(AppAssets.emptyStats, width: 56, height: 56, fit: BoxFit.contain),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

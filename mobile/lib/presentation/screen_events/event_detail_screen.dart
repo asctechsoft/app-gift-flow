@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
 import '../../controller/event_controller.dart';
 import '../../controller/gift_controller.dart';
@@ -536,7 +535,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     if (d.inMinutes < 2) return 'ago_just_now'.tr;
     if (d.inHours < 1) return 'ago_minutes'.trParams({'args1': '${d.inMinutes}'});
     if (d.inDays < 1) return 'ago_hours'.trParams({'args1': '${d.inHours}'});
-    return DateFormat('dd/MM/yyyy HH:mm').format(t);
+    return DateFmt.dateTime(t);
   }
 
   Future<void> _setExpected(int current) async {
@@ -761,7 +760,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      DateFormat('HH:mm - dd/MM/yyyy').format(g.createdAt),
+                      DateFmt.timeThenDate(g.createdAt),
                       style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
                     ),
                   ],

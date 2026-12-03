@@ -32,6 +32,10 @@ export interface AppConfig {
   openaiBaseUrl: string;
   sttModel: string;
   llmModel: string;
+  /** Model có vision cho /v1/ai/read-envelope. Mặc định = LLM_MODEL. */
+  visionModel: string;
+  /** Kích thước tối đa ảnh phong bì sau giải mã base64 (byte). */
+  maxEnvelopeImageBytes: number;
   aiTimeoutMs: number;
   aiMaxRetries: number;
   quotaLimit: number;
@@ -77,6 +81,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     openaiBaseUrl: (env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1').replace(/\/$/, ''),
     sttModel: env.STT_MODEL ?? '',
     llmModel: env.LLM_MODEL ?? '',
+    visionModel: (env.AI_VISION_MODEL ?? '').trim() || (env.LLM_MODEL ?? ''),
+    maxEnvelopeImageBytes: num(env.MAX_ENVELOPE_IMAGE_BYTES, 2_621_440),
     aiTimeoutMs: num(env.AI_TIMEOUT_MS, 25000),
     aiMaxRetries: num(env.AI_MAX_RETRIES, 1),
     quotaLimit: num(env.QUOTA_LIMIT_PER_PERIOD, 300),

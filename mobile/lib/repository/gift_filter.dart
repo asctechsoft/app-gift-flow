@@ -1,7 +1,7 @@
 import '../models/data_models/gift_record.dart';
 import '../models/ui_models/gift_status.dart';
 
-enum GiftSort { newest, oldest, amountDesc, amountAsc, nameAsc }
+enum GiftSort { newest, oldest, amountDesc, amountAsc, nameAsc, nameDesc }
 
 /// Bộ lọc danh sách tiền mừng (màn Danh sách + bottom sheet Bộ lọc).
 class GiftFilter {

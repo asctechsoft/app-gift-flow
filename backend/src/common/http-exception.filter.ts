@@ -57,6 +57,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
         message = body?.message ?? exception.message;
         details = body?.details;
       }
+    } else if ((exception as any)?.type === 'entity.too.large') {
+      status = 413;
+      code = 'payload_too_large';
+      message = 'Dữ liệu gửi lên quá lớn';
     } else if ((exception as any)?.code === 'LIMIT_FILE_SIZE') {
       status = 413;
       code = 'payload_too_large';

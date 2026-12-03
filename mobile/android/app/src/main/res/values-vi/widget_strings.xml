@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_small_desc">GiftFlow: tổng tiền mừng và ghi âm nhanh</string>
-    <string name="widget_medium_desc">GiftFlow: tổng tiền, thao tác nhanh và lịch đi mừng sắp tới</string>
+    <string name="widget_countdown_small_desc">Đếm ngược sự kiện (nhỏ)</string>
+    <string name="widget_countdown_medium_desc">Đếm ngược sự kiện (vừa)</string>
+    <string name="widget_tasks_small_desc">Công việc hôm nay (nhỏ)</string>
+    <string name="widget_tasks_medium_desc">Công việc hôm nay (vừa)</string>
+    <string name="widget_stats_small_desc">Thống kê tiền mừng (nhỏ)</string>
+    <string name="widget_stats_medium_desc">Thống kê tiền mừng (vừa)</string>
 </resources>

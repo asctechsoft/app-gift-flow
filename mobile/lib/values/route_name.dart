@@ -13,7 +13,15 @@ class RouteName {
   static const String eventDetail = '/event-detail';
   static const String plan = '/plan';
   static const String invitations = '/invitations';
+  static const String scan = '/scan';
+  static const String language = '/language';
+  static const String premium = '/premium';
+  static const String scanGallery = '/scan/gallery';
+  static const String scanConfirm = '/scan/confirm';
   static const String widgets = '/settings/widgets';
+  static const String notifSettings = '/settings/notifications';
+  static const String notifSound = '/settings/notifications/sound';
+  static const String notifQuiet = '/settings/notifications/quiet';
   static const String privacy = '/settings/privacy';
   static const String terms = '/settings/terms';
   static const String profile = '/settings/profile';

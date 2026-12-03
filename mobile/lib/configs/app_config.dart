@@ -5,6 +5,12 @@
 class AppConfig {
   AppConfig._();
 
+  static const String appName = 'GiftFlow AI';
+  static const String androidPackage = 'com.asc.gift_flow';
+  static const String playStoreUrl =
+      'https://play.google.com/store/apps/details?id=$androidPackage';
+  static const String supportEmail = 'asctechsoft888@gmail.com';
+
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: 'http://10.0.2.2:3000',

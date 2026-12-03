@@ -293,6 +293,17 @@ class ApiClient {
     return ParsedGift.fromJson(j);
   }
 
+  /// Đọc TÊN người mừng trên ảnh phong bì (AI). Ảnh JPEG base64, tối đa ~2,5 MB.
+  Future<Map<String, dynamic>> readEnvelope({
+    required String imageBase64,
+    String mime = 'image/jpeg',
+  }) =>
+      _send(
+        'POST',
+        '/v1/ai/read-envelope',
+        body: {'image_base64': imageBase64, 'mime': mime, 'locale': 'vi'},
+      );
+
   // ------------------------------------------------------ kế hoạch sự kiện
 
   Future<void> putPlanItem(String id, Map<String, Object?> body) =>
