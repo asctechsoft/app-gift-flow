@@ -1,7 +1,6 @@
-/// Cấu hình môi trường. KHÔNG hardcode IP VPS trong bản phát hành - truyền
-/// qua `--dart-define=API_BASE_URL=https://api.<domain>`.
-///
-/// Dev (Android emulator): backend chạy trên máy host => 10.0.2.2:3000.
+/// Cấu hình môi trường. Mặc định dùng backend trên VPS (domain, không hardcode IP).
+/// Ghi đè khi cần: `--dart-define=API_BASE_URL=...`
+/// (vd. Android emulator + backend local => http://10.0.2.2:3000).
 class AppConfig {
   AppConfig._();
 
@@ -13,7 +12,7 @@ class AppConfig {
 
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:3000',
+    defaultValue: 'https://giftflow-api.dspentertainment.cloud',
   );
 
   /// Token debug App Check cho bản nội bộ (dev/alpha/claude). Không commit; truyền lúc build.

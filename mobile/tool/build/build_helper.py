@@ -202,13 +202,9 @@ def flutter_build_apk(build):
     ]
     # Optional: bake the backend address into the build (else set it in the app:
     # Profile > Backup & sync > Server address). Example: set API_BASE_URL=http://192.168.1.10:3000
+    # Default: production VPS (https://giftflow-api.dspentertainment.cloud, baked in AppConfig).
+    # To test against a local backend: set API_BASE_URL=http://<LAN-IP>:3000 before building.
     api = os.environ.get("API_BASE_URL")
-    if not api and build.flavor.lower() != "product":
-        # Test builds: point at the backend on THIS computer (LAN IP of the default
-        # network), so a phone on the same Wi-Fi works without typing the address.
-        ip = lan_ip()
-        if ip:
-            api = f"http://{ip}:3000"
     if api:
         print("API_BASE_URL =", api)
         cmd.append("--dart-define=API_BASE_URL=" + api)
