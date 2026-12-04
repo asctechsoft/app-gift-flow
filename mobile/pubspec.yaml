@@ -66,7 +66,7 @@ dependencies:
   image: ^4.3.0
   in_app_review: ^2.0.12
   url_launcher: ^6.3.3
-  video_player: ^2.14.1
+  video_player: ^2.11.0
 
 dev_dependencies:
   flutter_test:
@@ -93,8 +93,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/webp/
-    - assets/videos/
     - assets/images/png/
+    - assets/videos/
     - lib/xml_strings/values/
     - lib/xml_strings/values-vi/
     - lib/xml_strings/values-fa/

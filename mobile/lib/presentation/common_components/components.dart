@@ -70,6 +70,7 @@ class PrimaryButton extends StatelessWidget {
     this.icon,
     this.loading = false,
     this.color,
+    this.radius = 16,
   });
 
   final String label;
@@ -77,6 +78,7 @@ class PrimaryButton extends StatelessWidget {
   final IconData? icon;
   final bool loading;
   final Color? color;
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +90,7 @@ class PrimaryButton extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: color == null ? AppColors.primaryGradient : null,
           color: color,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(radius),
           boxShadow: [
             BoxShadow(
               color: (color ?? AppColors.primary).withValues(alpha: 0.28),
@@ -99,7 +101,7 @@ class PrimaryButton extends StatelessWidget {
         ),
         child: AppTouchable(
           onTap: enabled ? onPressed : null,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(radius),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             child: Row(

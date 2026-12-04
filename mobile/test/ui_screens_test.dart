@@ -374,7 +374,26 @@ void main() {
 
   testWidgets('Premium (IAP demo)', (t) async {
     await t.runAsync(PrefStore.init);
-    await pumpShot(t, const PremiumScreen(), 'premium');
+    await pumpShot(
+      t,
+      const PremiumScreen(),
+      'premium',
+      after: () async {
+        // F-15 AC1-4: thiết kế mới - tiêu đề Pro, 3 quyền lợi, 2 gói (tháng trước năm), không còn trọn đời.
+        expect(find.text('GiftFlow Pro'), findsOneWidget);
+        expect(find.text('Gói tháng'), findsOneWidget);
+        expect(find.text('Gói năm'), findsOneWidget);
+        expect(find.text('Trọn đời'), findsNothing);
+        expect(
+          t.getTopLeft(find.text('Gói tháng')).dx,
+          lessThan(t.getTopLeft(find.text('Gói năm')).dx),
+        );
+        expect(find.text('Tiếp tục'), findsOneWidget);
+        expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+        // Video lỗi/không có nền tảng trong test -> vẫn hiện ảnh tĩnh, không ném lỗi.
+        expect(find.byType(Image), findsWidgets);
+      },
+    );
   });
 
   testWidgets('Dialog đánh giá app', (t) async {
