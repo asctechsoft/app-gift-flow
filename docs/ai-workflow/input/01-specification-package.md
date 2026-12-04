@@ -23,7 +23,7 @@ demo. Cập nhật file này TRƯỚC khi code tính năng mới.
 | F-12 | Đa ngôn ngữ (16 locale; ko/ja/zh-CN/zh-TW/id/vi/en đã dịch) | Ngôn ngữ | Có |
 | F-13 | Tour lần đầu theo từng tab (+ xem lại) | Mọi tab | Có |
 | F-14 | Đánh giá app: dialog 5 sao + **bottom sheet sau tour Trang chủ (một lần)**; tự hỏi sau 5 lần mở | Trang chủ, Cá nhân | Có |
-| F-15 | Premium / IAP (hiện là màn DEMO, chưa nối Play Billing) | Cá nhân | Demo |
+| F-15 | Premium / IAP "GiftFlow Pro" (hiện là màn DEMO, chưa nối Play Billing) | Cá nhân | Demo |
 | C-01 | Bàn phím không đẩy nội dung/bottom sheet lên quá cao (mọi màn nhập liệu) | Toàn app | Có |
 
 ## Acceptance criteria (rút gọn, các tính năng lõi)
@@ -54,6 +54,15 @@ AC6: chưa có sự kiện → trạng thái trống với nút "Tạo sự ki�
 AC7: nút "+" mở menu 3 mục: Giọng nói, AI Scan, Nhập nhanh; cả 3 ghi vào sự kiện hiện hành.
 AC8: thanh thao tác chỉ hiện khi đã chọn ≥ 1 dòng và chỉ có 3 mục: "Đã chọn: n", "Chỉnh sửa", "Xóa"
 (không có "Xác nhận"; xác nhận từng dòng nằm trong menu ⋮ của dòng). AC9: bộ lọc không còn mục "Loại sự kiện".
+
+**F-15 Premium (GiftFlow Pro)** — AC1: đầu màn là video nền (`assets/videos/bg_iap.mp4`, lặp, tắt tiếng) phủ
+kín khung 16:9 cắt theo chiều cao; đáy video có hai lớp sóng che viền; video lỗi/chưa tải thì hiện ảnh tĩnh
+`img_iap_poster.webp` (không bao giờ lỗi màn). AC2: nút đóng "X" tròn ở góc phải trên; tiêu đề "GiftFlow Pro"
++ nét gạch chân + khẩu hiệu; 3 quyền lợi (theo dõi thu chi theo sự kiện / ghi tiền mừng bằng giọng nói /
+thống kê và xuất Excel). AC3: 2 gói xếp ngang, **gói tháng (59.000đ) đứng trước gói năm (399.000đ)**; gói
+năm chọn sẵn, có dấu tick và nhãn "Tốt nhất"; mỗi gói còn dòng ghi chú option nhỏ; cỡ chữ gói/ghi chú
+tạm thời nhỏ. AC4: nút "Tiếp tục" (một dòng), liên kết "Khôi phục giao dịch", "Điều khoản" · "Quyền riêng
+tư" mở màn tương ứng. AC5: không còn gói "Trọn đời"; gói demo cũ đã lưu (vd. `lifetime`) coi như chưa mua.
 
 **Trang chủ** — AC1: thẻ sự kiện = sự kiện hiện hành (F-01 AC2). AC2: ô "Trung bình/khách" chỉ hiện số
 tiền, không có ký hiệu "Ø".

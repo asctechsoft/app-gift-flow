@@ -127,7 +127,7 @@ sequenceDiagram
 - Sự kiện hiện hành: `EventController.active` là nguồn duy nhất (Trang chủ, tab Danh sách, ghi âm, quét, nhập nhanh). Chọn mặc định bằng hàm thuần `pickDefaultEvent` (`lib/utils/event_pick.dart`); lựa chọn thủ công lưu `PrefConst.activeEventPinned`. `GiftListController(followActive: true)` (tab Danh sách) tự đặt `filter.eventId = active.id`.
 - Bàn phím: `main.dart` bọc `MediaQuery` bằng `effectiveViewInsets` (`lib/utils/keyboard_inset.dart`): khi Android đã thu nhỏ cửa sổ (`adjustResize`) mà Flutter vẫn báo `viewInsets.bottom`, phần inset đã bị trừ để Scaffold/bottom sheet không cộng đôi (C-01).
 - Quét phong bì (camera): ảnh chụp được cắt theo khung quét (`cropRectForFrame`, `lib/utils/scan_crop.dart`) trước khi vào `EnvelopeScanController.useImage`.
-- IAP: `screens_iap/premium_screen.dart` chỉ là **demo** - gói 49.000đ/tháng, 399.000đ/năm, 899.000đ trọn đời, lưu `PrefConst.iapDemoPlan` cục bộ; chưa nối Google Play Billing; backend luôn `plan: 'free'`.
+- IAP: `screens_iap/premium_screen.dart` chỉ là **demo** - gói 59.000đ/tháng (đứng trước), 399.000đ/năm, lưu `PrefConst.iapDemoPlan` cục bộ; đầu màn là `iap_video_header.dart` (package `video_player`, asset `assets/videos/bg_iap.mp4`, ảnh tĩnh dự phòng `img_iap_poster.webp`) + `_WavePainter` che viền video; chưa nối Google Play Billing; backend luôn `plan: 'free'`.
 
 ### 2.8 Hạ tầng dữ liệu cục bộ
 

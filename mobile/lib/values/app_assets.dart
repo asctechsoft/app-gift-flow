@@ -15,4 +15,8 @@ class AppAssets {
   static const String emptyStats = '$_webp/img_empty_chart.webp';
   static const String bellRing = '$_webp/img_notif_bell_ring.webp';
   static const String bellTilt = '$_webp/img_notif_bell_tilt.webp';
+
+  /// Màn Premium: video nền (mp4, 16:9, ~5s) và ảnh tĩnh hiện khi video chưa sẵn sàng.
+  static const String iapVideo = 'assets/videos/bg_iap.mp4';
+  static const String iapPoster = '$_webp/img_iap_poster.webp';
 }

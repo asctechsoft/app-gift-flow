@@ -276,7 +276,7 @@ Tóm tắt giá trị cấu hình mặc định (đọc từ `B:config/config.ts
 - Thứ tự: lựa chọn đã lưu -> ngôn ngữ máy -> `en_US`; 16 locale hỗ trợ (`M:utils/app_localize.dart:17-26`, `configs/locale_config.dart`). Chuỗi mới bắt buộc có trong `values` và `values-vi` (`tool/check_strings.py`). Test: **Có** - `ui_screens_test.dart:328` (`AppLocalize.resolve`), `:303` (màn chọn ngôn ngữ).
 
 ### BR-41 - IAP chỉ là demo
-- `PremiumScreen` lưu gói "đã mua" vào `PrefConst.iapDemoPlan` cục bộ; không có hoá đơn/entitlement; server luôn tạo `plan: 'free'` (`auth.service.ts:70, 98`) và quota không phụ thuộc gói. Test: **Một phần** - `ui_screens_test.dart:311` (UI).
+- `PremiumScreen` (GiftFlow Pro, F-15) lưu gói "đã mua" (`monthly`/`yearly`) vào `PrefConst.iapDemoPlan` cục bộ; giá trị lạ (vd. `lifetime` của bản cũ) bị bỏ qua; không có hoá đơn/entitlement; server luôn tạo `plan: 'free'` (`auth.service.ts:70, 98`) và quota không phụ thuộc gói. Test: **Một phần** - `ui_screens_test.dart` (UI màn Premium: tiêu đề, thứ tự gói, không còn Trọn đời).
 
 ### BR-42 - Lược đồ dữ liệu và migration
 - Client sqflite `Schema.version = 4` (`M:services/storage/schema.dart:5`); server production dùng migration (`synchronize: false`, `migrationsRun: true`, `B:database/database.config.ts:28-29`), 4 migration (`database/migrations/`). Test: **Một phần** - `mobile/test/db_migration_test.dart:16` (chỉ v2->v3; v3->v4 chưa test), backend chạy e2e trên sql.js `synchronize` nên **không** kiểm migration Postgres.
