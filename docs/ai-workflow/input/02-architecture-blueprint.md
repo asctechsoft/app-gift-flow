@@ -123,7 +123,10 @@ sequenceDiagram
 ### 2.7 Tour lần đầu, đánh giá app, IAP demo
 
 - Tour (`lib/tour/`): `TourAnchor` bọc widget; bước khai báo ở `tour_steps.dart` (`TourAnchors`: `home_event, act_voice, act_manual, act_scan, act_gallery, nav_mic, events_overview, events_create, gifts_search, gifts_menu, settings_premium, settings_notif, settings_language`); `TourController` theo **từng tab** (`tour_seen_tab_<i>` trong `PrefStore`), chỉ chạy khi mở tab; `TourOverlay` bọc `child` của `GetMaterialApp` (`main.dart:146`).
-- Đánh giá: `dialogs/rate_app_dialog.dart` + `FeedbackService` (mở store/email, chỉ ghi "đã mở", không khẳng định "đã đánh giá"); điều kiện ở BR-34.
+- Đánh giá: `dialogs/rate_app_dialog.dart` (dialog + bottom sheet dùng chung `RateStars`/nội dung) + `FeedbackService` (mở store/email, chỉ ghi "đã mở", không khẳng định "đã đánh giá"); điều kiện ở BR-34/BR-44. Bottom sheet hiện từ `ShellController` khi `TourController.active` tắt sau tour tab 0.
+- Sự kiện hiện hành: `EventController.active` là nguồn duy nhất (Trang chủ, tab Danh sách, ghi âm, quét, nhập nhanh). Chọn mặc định bằng hàm thuần `pickDefaultEvent` (`lib/utils/event_pick.dart`); lựa chọn thủ công lưu `PrefConst.activeEventPinned`. `GiftListController(followActive: true)` (tab Danh sách) tự đặt `filter.eventId = active.id`.
+- Bàn phím: `main.dart` bọc `MediaQuery` bằng `effectiveViewInsets` (`lib/utils/keyboard_inset.dart`): khi Android đã thu nhỏ cửa sổ (`adjustResize`) mà Flutter vẫn báo `viewInsets.bottom`, phần inset đã bị trừ để Scaffold/bottom sheet không cộng đôi (C-01).
+- Quét phong bì (camera): ảnh chụp được cắt theo khung quét (`cropRectForFrame`, `lib/utils/scan_crop.dart`) trước khi vào `EnvelopeScanController.useImage`.
 - IAP: `screens_iap/premium_screen.dart` chỉ là **demo** - gói 49.000đ/tháng, 399.000đ/năm, 899.000đ trọn đời, lưu `PrefConst.iapDemoPlan` cục bộ; chưa nối Google Play Billing; backend luôn `plan: 'free'`.
 
 ### 2.8 Hạ tầng dữ liệu cục bộ

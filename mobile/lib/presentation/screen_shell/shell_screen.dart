@@ -56,7 +56,18 @@ class ShellController extends GetxController {
     _askPermission();
     final tour = TourController.to;
     Future<void>.delayed(const Duration(milliseconds: 900), () => tour.startTab(index.value));
+    // Tour tab Trang chủ kết thúc (xong hoặc bỏ qua) -> hiện bottom sheet đánh giá, một lần (BR-44).
+    ever<bool>(tour.active, (on) {
+      if (!on && tour.lastTab == 0) _maybeShowRateSheet(tour);
+    });
     _maybeAskRating(tour);
+  }
+
+  Future<void> _maybeShowRateSheet(TourController tour) async {
+    if (!FeedbackService.shouldShowRateSheet()) return;
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    if (index.value != 0 || tour.active.value) return;
+    await showRateAppSheet();
   }
 
   /// Đếm lần mở app; đủ điều kiện thì hỏi đánh giá (không chen vào lúc đang chạy tour).

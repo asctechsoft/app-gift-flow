@@ -9,6 +9,7 @@ import '../../controller/event_controller.dart';
 import '../../controller/gift_controller.dart';
 import '../../models/ui_models/gift_status.dart';
 import '../../utils/money.dart';
+import '../../utils/scan_crop.dart';
 import '../../utils/toast_utils.dart';
 import '../../values/app_colors.dart';
 import '../../values/route_name.dart';
@@ -143,6 +144,7 @@ class _EnvelopeConfirmScreenState extends State<EnvelopeConfirmScreen> {
             child: Row(
               children: [
                 Expanded(
+                  flex: 2,
                   child: SecondaryButton(
                     label: 'scan_retake'.tr,
                     icon: Icons.photo_camera_outlined,
@@ -151,7 +153,7 @@ class _EnvelopeConfirmScreenState extends State<EnvelopeConfirmScreen> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  flex: 2,
+                  flex: 3,
                   child: PrimaryButton(
                     label: 'scan_save'.tr,
                     icon: Icons.check_rounded,
@@ -171,8 +173,11 @@ class _EnvelopeConfirmScreenState extends State<EnvelopeConfirmScreen> {
     final bytes = _scan.original.value;
     final turns = _scan.quarterTurns.value;
     final flip = _scan.flipped.value;
-    return Container(
-      height: 220,
+    // Ảnh camera đã cắt đúng khung quét (tỉ lệ ngang) -> vẽ đầy khung; ảnh thư viện giữ nguyên tỉ lệ.
+    final framed = _scan.framed.value;
+    final fill = framed && turns.isEven;
+    final box = Container(
+      height: framed ? null : 220,
       decoration: BoxDecoration(
         color: Colors.black,
         borderRadius: BorderRadius.circular(22),
@@ -188,7 +193,11 @@ class _EnvelopeConfirmScreenState extends State<EnvelopeConfirmScreen> {
               transform: Matrix4.identity()
                 ..rotateZ(turns * math.pi / 2)
                 ..scaleByDouble(flip ? -1.0 : 1.0, 1.0, 1.0, 1.0),
-              child: Image.memory(bytes, fit: BoxFit.contain, gaplessPlayback: true),
+              child: Image.memory(
+                bytes,
+                fit: fill ? BoxFit.cover : BoxFit.contain,
+                gaplessPlayback: true,
+              ),
             ),
           if (_scan.busy.value)
             Container(
@@ -206,6 +215,7 @@ class _EnvelopeConfirmScreenState extends State<EnvelopeConfirmScreen> {
         ],
       ),
     );
+    return framed ? AspectRatio(aspectRatio: kScanFrameRatio, child: box) : box;
   });
 
   Widget _tools() {

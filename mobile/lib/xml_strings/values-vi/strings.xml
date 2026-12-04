@@ -337,7 +337,7 @@
     <string name="stats_trend">Xu hướng tiền mừng</string>
     <string name="top_givers_full">Top khách mừng nhiều nhất</string>
     <string name="gifts_title">Danh sách tiền mừng</string>
-    <string name="gifts_subtitle">Quản lý tất cả phong bì và khách mừng</string>
+    <string name="gifts_subtitle">Quản lý tiền mừng theo từng sự kiện</string>
     <string name="gifts_search_hint">Tìm theo tên, quan hệ, số tiền...</string>
     <string name="gifts_search_voice">Tìm bằng giọng nói</string>
     <string name="gifts_empty_title">Chưa có phong bì nào</string>
@@ -857,4 +857,13 @@
     <string name="splash_error">Không khởi động được dữ liệu.</string>
     <string name="splash_retry">Thử lại</string>
     <string name="currency_suffix">đ</string>
+    <string name="gift_menu_voice">Giọng nói</string>
+    <string name="gift_menu_voice_sub">Ghi âm và trích xuất thông tin</string>
+    <string name="gift_menu_scan">AI Scan</string>
+    <string name="gift_menu_scan_sub">Quét phong bì, hóa đơn</string>
+    <string name="gift_menu_quick">Nhập nhanh</string>
+    <string name="gift_menu_quick_sub">Thêm thủ công thông tin</string>
+    <string name="gifts_switch_event">Đổi sự kiện</string>
+    <string name="gifts_switch_event_sub">Chọn sự kiện bạn muốn quản lý</string>
+    <string name="scan_flash_unavailable">Camera này không có đèn flash</string>
 </resources>

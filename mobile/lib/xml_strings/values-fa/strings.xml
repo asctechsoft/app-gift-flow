@@ -323,7 +323,7 @@
     <string name="stats_trend">Gift money trend</string>
     <string name="top_givers_full">Top givers</string>
     <string name="gifts_title">Gift list</string>
-    <string name="gifts_subtitle">Manage all envelopes and guests</string>
+    <string name="gifts_subtitle">Manage gift money by event</string>
     <string name="gifts_search_hint">Search name, relationship, amount...</string>
     <string name="gifts_search_voice">Search by voice</string>
     <string name="gifts_empty_title">No envelopes yet</string>
@@ -843,4 +843,13 @@
     <string name="splash_error">Could not load your data.</string>
     <string name="splash_retry">Try again</string>
     <string name="currency_suffix">VND</string>
+    <string name="gift_menu_voice">Voice</string>
+    <string name="gift_menu_voice_sub">Record and extract details</string>
+    <string name="gift_menu_scan">AI Scan</string>
+    <string name="gift_menu_scan_sub">Scan envelopes and receipts</string>
+    <string name="gift_menu_quick">Quick entry</string>
+    <string name="gift_menu_quick_sub">Add details manually</string>
+    <string name="gifts_switch_event">Change event</string>
+    <string name="gifts_switch_event_sub">Choose the event you want to manage</string>
+    <string name="scan_flash_unavailable">This camera has no flash</string>
 </resources>

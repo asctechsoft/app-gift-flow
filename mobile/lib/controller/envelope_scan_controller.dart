@@ -21,6 +21,9 @@ class EnvelopeScanController extends GetxController {
 
   /// Ảnh gốc người dùng chụp/chọn.
   final Rxn<Uint8List> original = Rxn<Uint8List>();
+
+  /// true = ảnh đã được cắt theo khung quét (chụp bằng camera) -> màn xác nhận vẽ đầy khung.
+  final RxBool framed = false.obs;
   final RxInt quarterTurns = 0.obs;
   final RxBool flipped = false.obs;
   final Rx<ScanPhase> phase = ScanPhase.idle.obs;
@@ -47,6 +50,7 @@ class EnvelopeScanController extends GetxController {
   void reset() {
     _gen++;
     original.value = null;
+    framed.value = false;
     quarterTurns.value = 0;
     flipped.value = false;
     phase.value = ScanPhase.idle;
@@ -57,9 +61,10 @@ class EnvelopeScanController extends GetxController {
 
   /// Nhận ảnh mới và chạy AI. Trả về true nếu có ảnh hợp lệ.
   /// [runAi] = false (chụp thủ công): chỉ giữ ảnh, người dùng tự nhập hoặc bấm "Đọc tên bằng AI".
-  Future<bool> useImage(Uint8List bytes, {bool runAi = true}) async {
+  Future<bool> useImage(Uint8List bytes, {bool runAi = true, bool framed = false}) async {
     reset();
     original.value = bytes;
+    this.framed.value = framed;
     if (runAi) {
       await process();
     } else {

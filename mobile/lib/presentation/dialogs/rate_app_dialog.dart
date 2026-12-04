@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -15,31 +16,52 @@ Future<void> showRateAppDialog() async {
   await Get.dialog<void>(const _RateDialog());
 }
 
-class _RateDialog extends StatefulWidget {
-  const _RateDialog();
-  @override
-  State<_RateDialog> createState() => _RateDialogState();
+/// Bottom sheet đánh giá: hiện một lần sau khi tour tab Trang chủ kết thúc (BR-44).
+Future<void> showRateAppSheet() async {
+  await FeedbackService.markRateSheetShown();
+  await Get.bottomSheet<void>(
+    const _RateSheet(),
+    backgroundColor: AppColors.surface,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    ),
+  );
 }
 
-class _RateDialogState extends State<_RateDialog> {
+/// 5 sao: khi mở nhảy lần lượt từ 1 đến 5 rồi sáng vàng đủ 5; chạm sao để chọn số sao khác.
+class RateStars extends StatefulWidget {
+  const RateStars({super.key, required this.onChanged, this.autoPlay = true});
+
+  /// Gọi mỗi khi số sao sáng thay đổi (cả lúc chạy hiệu ứng).
+  final ValueChanged<int> onChanged;
+  final bool autoPlay;
+
+  @override
+  State<RateStars> createState() => _RateStarsState();
+}
+
+class _RateStarsState extends State<RateStars> {
+  static const _gold = Color(0xFFFFB800);
   int _stars = 0;
   Timer? _intro;
 
   @override
   void initState() {
     super.initState();
-    // Hiệu ứng mở: 5 sao sáng lần lượt; chạm vào sao sẽ dừng và giữ lựa chọn.
-    _intro = Timer(const Duration(milliseconds: 250), () {
-      if (!mounted) return;
-      setState(() => _stars = 1);
-      _intro = Timer.periodic(const Duration(milliseconds: 160), (t) {
-        if (!mounted || _stars >= 5) {
-          t.cancel();
-          return;
-        }
-        setState(() => _stars++);
+    if (widget.autoPlay) {
+      _intro = Timer(const Duration(milliseconds: 250), () {
+        if (!mounted) return;
+        _set(1);
+        _intro = Timer.periodic(const Duration(milliseconds: 170), (t) {
+          if (!mounted || _stars >= 5) {
+            t.cancel();
+            return;
+          }
+          _set(_stars + 1);
+        });
       });
-    });
+    }
   }
 
   @override
@@ -48,10 +70,64 @@ class _RateDialogState extends State<_RateDialog> {
     super.dispose();
   }
 
+  void _set(int v) {
+    setState(() => _stars = v);
+    widget.onChanged(v);
+  }
+
   void _pick(int i) {
     _intro?.cancel();
-    setState(() => _stars = i);
+    _set(i);
   }
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 1; i <= 5; i++)
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _pick(i),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: TweenAnimationBuilder<double>(
+                // Đổi key khi sao vừa sáng -> chạy lại một nhịp nhảy.
+                key: ValueKey('$i-${i <= _stars}'),
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 420),
+                builder: (_, t, child) {
+                  final lit = i <= _stars;
+                  final wave = lit ? math.sin(math.pi * t) : 0.0;
+                  return Transform.translate(
+                    offset: Offset(0, -14 * wave),
+                    child: Transform.scale(scale: 1 + 0.35 * wave, child: child),
+                  );
+                },
+                child: Icon(
+                  i <= _stars ? Icons.star_rounded : Icons.star_outline_rounded,
+                  size: 42,
+                  color: i <= _stars ? _gold : AppColors.textSecondary,
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// Nội dung dùng chung của dialog và bottom sheet (không có dòng nhận xét theo số sao).
+class _RateBody extends StatefulWidget {
+  const _RateBody();
+
+  @override
+  State<_RateBody> createState() => _RateBodyState();
+}
+
+class _RateBodyState extends State<_RateBody> {
+  int _stars = 0;
 
   Future<void> _submit() async {
     final ok = await FeedbackService.openStoreReview();
@@ -60,61 +136,70 @@ class _RateDialogState extends State<_RateDialog> {
   }
 
   @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 76,
+        height: 76,
+        decoration: BoxDecoration(gradient: AppColors.primaryGradient, shape: BoxShape.circle),
+        child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 38),
+      ),
+      const SizedBox(height: 14),
+      Text(
+        'rate_title'.tr,
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 6),
+      Text(
+        'rate_desc'.tr,
+        textAlign: TextAlign.center,
+        style: TextStyle(color: AppColors.textSecondary),
+      ),
+      const SizedBox(height: 18),
+      RateStars(onChanged: (v) => setState(() => _stars = v)),
+      const SizedBox(height: 20),
+      PrimaryButton(label: 'rate_cta'.tr, onPressed: _stars == 0 ? null : _submit),
+      TextButton(onPressed: Get.back, child: Text('action_later'.tr)),
+    ],
+  );
+}
+
+class _RateDialog extends StatelessWidget {
+  const _RateDialog();
+
+  @override
   Widget build(BuildContext context) => Dialog(
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
     backgroundColor: AppColors.surface,
+    child: const Padding(
+      padding: EdgeInsets.fromLTRB(22, 22, 22, 14),
+      child: _RateBody(),
+    ),
+  );
+}
+
+class _RateSheet extends StatelessWidget {
+  const _RateSheet();
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+      padding: const EdgeInsets.fromLTRB(24, 10, 24, 14),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 76,
-            height: 76,
-            decoration: BoxDecoration(gradient: AppColors.primaryGradient, shape: BoxShape.circle),
-            child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 38),
-          ),
-          const SizedBox(height: 14),
-          Text('rate_title'.tr, textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          Text('rate_desc'.tr, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
-          const SizedBox(height: 16),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 1; i <= 5; i++)
-                  GestureDetector(
-                    onTap: () => _pick(i),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 3),
-                      child: TweenAnimationBuilder<double>(
-                        key: ValueKey(i <= _stars),
-                        tween: Tween(begin: i <= _stars ? 0.6 : 1, end: 1),
-                        duration: const Duration(milliseconds: 260),
-                        curve: Curves.easeOutBack,
-                        builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
-                        child: Icon(
-                          i <= _stars ? Icons.star_rounded : Icons.star_outline_rounded,
-                          size: 40,
-                          color: i <= _stars ? const Color(0xFFFFB800) : AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+            width: 44,
+            height: 4,
+            margin: const EdgeInsets.only(bottom: 18),
+            decoration: BoxDecoration(
+              color: AppColors.border,
+              borderRadius: BorderRadius.circular(4),
             ),
           ),
-          SizedBox(
-            height: 28,
-            child: _stars == 0
-                ? null
-                : Center(child: Text('rate_label_$_stars'.tr, style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700))),
-          ),
-          const SizedBox(height: 10),
-          PrimaryButton(label: 'rate_cta'.tr, onPressed: _stars == 0 ? null : _submit),
-          TextButton(onPressed: Get.back, child: Text('action_later'.tr)),
+          const _RateBody(),
         ],
       ),
     ),

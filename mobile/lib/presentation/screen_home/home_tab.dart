@@ -384,7 +384,7 @@ class HomeTab extends StatelessWidget {
           child: StatBox(
             icon: Icons.savings_outlined,
             iconColor: AppColors.warning,
-            value: 'Ø ${Money.format(avg)}',
+            value: Money.format(avg),
             label: 'kpi_avg'.tr,
           ),
         ),

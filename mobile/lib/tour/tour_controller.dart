@@ -24,6 +24,9 @@ class TourController extends GetxController {
   int _tab = -1;
   bool _moving = false;
 
+  /// Tab của tour vừa chạy / đang chạy (-1 nếu chưa chạy tour nào).
+  int get lastTab => _tab;
+
   TourStep get step => _steps[index.value];
   int get count => _steps.length;
   bool get isFirst => index.value == 0;

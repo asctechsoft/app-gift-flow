@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../controller/event_controller.dart';
+import '../../models/data_models/gift_event.dart';
 import '../../repository/gift_filter.dart';
+import '../../utils/date_fmt.dart';
 import '../../values/app_colors.dart';
+import '../../values/route_name.dart';
 import '../common_components/components.dart';
 import '../common_components/illustrations.dart';
+import '../common_components/ui_kit.dart';
 
 /// Hành động trong sheet "Tùy chọn" của màn Danh sách.
 enum GiftOption { sort, export, refresh, guide }
@@ -210,6 +215,242 @@ Future<void> showGiftGuide() => Get.bottomSheet<void>(
   shape: _sheetShape,
   isScrollControlled: true,
 );
+
+/// Sheet "Đổi sự kiện": chọn sự kiện hiện hành (được ghim, BR-43) hoặc tạo sự kiện mới.
+Future<void> showEventSwitcherSheet() {
+  final ec = Get.find<EventController>();
+  final now = DateTime.now();
+  return Get.bottomSheet<void>(
+    SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: Get.height * 0.8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                margin: const EdgeInsets.only(top: 10),
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 2),
+              child: Text(
+                'gifts_switch_event'.tr,
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+              child: Text(
+                'gifts_switch_event_sub'.tr,
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 13.5),
+              ),
+            ),
+            Flexible(
+              child: Obx(() {
+                final activeId = ec.active.value?.id;
+                return ListView(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  children: [
+                    for (final e in ec.events)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _EventPickTile(
+                          event: e,
+                          selected: e.id == activeId,
+                          phase: phaseStyle(e.phaseOn(now)),
+                          onTap: () async {
+                            await ec.setActive(e.id);
+                            Get.back<void>();
+                          },
+                        ),
+                      ),
+                  ],
+                );
+              }),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: SecondaryButton(
+                label: 'event_create'.tr,
+                icon: Icons.add_rounded,
+                onPressed: () {
+                  Get.back<void>();
+                  Get.toNamed<void>(RouteName.eventEdit);
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+    backgroundColor: AppColors.surface,
+    shape: _sheetShape,
+    isScrollControlled: true,
+  );
+}
+
+class _EventPickTile extends StatelessWidget {
+  const _EventPickTile({
+    required this.event,
+    required this.selected,
+    required this.phase,
+    required this.onTap,
+  });
+  final GiftEvent event;
+  final bool selected;
+  final ({String label, Color color, Color bg}) phase;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: onTap,
+    child: Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: selected ? AppColors.chip : AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: selected ? AppColors.primary : AppColors.border,
+          width: selected ? 1.6 : 1,
+        ),
+      ),
+      child: Row(
+        children: [
+          EventThumb(type: event.type, size: 46),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  event.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5),
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        DateFmt.display(event.eventDate),
+                        style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    StatusPill(label: phase.label, color: phase.color, bg: phase.bg),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+            color: selected ? AppColors.primary : AppColors.border,
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Lựa chọn trong menu "+" của tab Danh sách.
+enum GiftAddAction { voice, scan, quick }
+
+/// Menu "+": nền mờ, 3 lựa chọn (Giọng nói, AI Scan, Nhập nhanh), nút "X" đúng chỗ nút "+".
+Future<GiftAddAction?> showGiftAddMenu() => Get.generalDialog<GiftAddAction>(
+  barrierDismissible: true,
+  barrierLabel: 'close'.tr,
+  barrierColor: Colors.black.withValues(alpha: 0.5),
+  transitionDuration: const Duration(milliseconds: 180),
+  pageBuilder: (ctx, a, b) => const _GiftAddMenu(),
+  transitionBuilder: (ctx, anim, _, child) =>
+      FadeTransition(opacity: anim, child: child),
+);
+
+class _GiftAddMenu extends StatelessWidget {
+  const _GiftAddMenu();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget item(IconData i, String t, String s, GiftAddAction v) => Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: AppColors.surface,
+        elevation: 4,
+        shadowColor: AppColors.primary.withValues(alpha: 0.25),
+        borderRadius: BorderRadius.circular(24),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: () => Get.back<GiftAddAction>(result: v),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 22, 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(color: AppColors.chip, shape: BoxShape.circle),
+                  child: Icon(i, color: AppColors.primary),
+                ),
+                const SizedBox(width: 12),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(t, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                      Text(s, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        children: [
+          Positioned(
+            right: 16,
+            left: 56,
+            bottom: 178 + 58 + 14,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                item(Icons.mic_rounded, 'gift_menu_voice'.tr, 'gift_menu_voice_sub'.tr, GiftAddAction.voice),
+                item(Icons.document_scanner_outlined, 'gift_menu_scan'.tr, 'gift_menu_scan_sub'.tr, GiftAddAction.scan),
+                item(Icons.add_rounded, 'gift_menu_quick'.tr, 'gift_menu_quick_sub'.tr, GiftAddAction.quick),
+              ],
+            ),
+          ),
+          Positioned(
+            right: 16,
+            bottom: 178,
+            child: AddFab(icon: Icons.close_rounded, onTap: Get.back),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// Màn trống của Danh sách: minh hoạ + 3 cách thêm phong bì đầu tiên.
 class GiftsEmptyState extends StatelessWidget {

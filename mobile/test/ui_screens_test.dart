@@ -42,6 +42,7 @@ import 'package:gift_flow/controller/plan_controller.dart';
 import 'package:gift_flow/presentation/screen_plan/plan_screen.dart';
 import 'package:gift_flow/presentation/screen_plan/plan_sheets.dart';
 import 'package:gift_flow/services/application/api_client.dart';
+import 'package:gift_flow/services/application/feedback_service.dart';
 import 'package:gift_flow/services/application/sync_service.dart';
 import 'package:gift_flow/values/app_theme.dart';
 import 'package:gift_flow/values/app_colors.dart';
@@ -115,7 +116,7 @@ void main() {
     Get.put(NotificationService());
     final eventC = Get.put(EventController(events, gifts, settings, sync));
     Get.put(GiftController(gifts, eventC, sync));
-    Get.put(GiftListController(gifts, Get.find<GiftController>(), eventC, sync));
+    Get.put(GiftListController(gifts, Get.find<GiftController>(), eventC, sync, followActive: true));
     Get.put(PlanController(plan, eventC, sync));
     Get.put(ShellController());
     Get.put(InvitationController(invRepo, sync));
@@ -277,7 +278,16 @@ void main() {
       await Get.find<EventController>().setActive('e1');
       await Get.find<GiftController>().reload();
     });
-    await pumpShot(t, const HomeTab(), 'home');
+    await pumpShot(
+      t,
+      const HomeTab(),
+      'home',
+      after: () async {
+        // Trang chủ: hiển thị sự kiện đang diễn ra; "Trung bình/khách" không còn ký hiệu Ø.
+        expect(find.text('Đám Cưới'), findsWidgets);
+        expect(find.textContaining('Ø'), findsNothing);
+      },
+    );
   });
 
   testWidgets('Sự kiện', (t) async {
@@ -285,7 +295,61 @@ void main() {
   });
 
   testWidgets('Danh sách tiền mừng', (t) async {
-    await pumpShot(t, const GiftsTab(), 'gifts');
+    await pumpShot(
+      t,
+      const GiftsTab(),
+      'gifts',
+      after: () async {
+        // F-01 AC2 / F-05: tự hiển thị sự kiện đang diễn ra; chỉ liệt kê phong bì của sự kiện đó.
+        final ev = Get.find<EventController>().active.value!;
+        expect(ev.id, 'e1');
+        expect(find.text('Đám Cưới'), findsWidgets);
+        expect(find.text('Em Mai'), findsNothing, reason: 'phong bì của sự kiện khác');
+        // F-05 AC8: chưa chọn -> không có thanh thao tác.
+        expect(find.textContaining('Đã chọn'), findsNothing);
+        expect(find.text('Xác nhận'), findsNothing);
+      },
+    );
+  });
+
+  testWidgets('Danh sách: chọn dòng -> thanh Đã chọn / Chỉnh sửa / Xóa (không có Xác nhận)', (t) async {
+    final c = Get.find<GiftListController>();
+    await pumpShot(
+      t,
+      const GiftsTab(),
+      'gifts_selected',
+      after: () async {
+        c.toggle(c.items.first.gift.id);
+        await t.pump(const Duration(milliseconds: 400));
+        expect(find.textContaining('Đã chọn: 1'), findsOneWidget);
+        expect(find.text('Chỉnh sửa'), findsOneWidget);
+        expect(find.text('Xóa'), findsOneWidget);
+        expect(find.text('Xác nhận'), findsNothing);
+      },
+    );
+    c.clearSelection();
+  });
+
+  testWidgets('Danh sách: chưa có sự kiện -> trạng thái trống, không có nút +', (t) async {
+    final eventC = Get.find<EventController>();
+    final saved = eventC.active.value;
+    await t.runAsync(() async {
+      eventC.active.value = null;
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await pumpShot(
+      t,
+      const GiftsTab(),
+      'gifts_empty',
+      after: () async {
+        expect(find.byType(AddFab), findsNothing);
+        expect(find.text('home_no_event'.tr), findsWidgets);
+      },
+    );
+    await t.runAsync(() async {
+      eventC.active.value = saved;
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
   });
 
   testWidgets('Bộ lọc', (t) async {
@@ -314,13 +378,39 @@ void main() {
   });
 
   testWidgets('Dialog đánh giá app', (t) async {
+    await t.runAsync(PrefStore.init);
     await pumpShot(
       t,
       const HomeTab(),
       'rate',
       after: () async {
         showRateAppDialog();
-        await t.pump(const Duration(milliseconds: 1500));
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+        await t.pump(const Duration(milliseconds: 100)); // dựng route
+        await t.pump(const Duration(milliseconds: 1500)); // sao nhảy 1 -> 5
+        // F-14 AC3: không còn dòng nhận xét theo số sao; sao chạy đủ 5 vàng.
+        expect(find.text('Tuyệt vời!'), findsNothing);
+        expect(find.byIcon(Icons.star_rounded), findsNWidgets(5));
+      },
+    );
+  });
+
+  testWidgets('Bottom sheet đánh giá app (sau tour Trang chủ)', (t) async {
+    await t.runAsync(PrefStore.init);
+    await pumpShot(
+      t,
+      const HomeTab(),
+      'rate_sheet',
+      after: () async {
+        showRateAppSheet();
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+        await t.pump(const Duration(milliseconds: 100)); // dựng route
+        await t.pump(const Duration(milliseconds: 1500)); // sao nhảy 1 -> 5
+        expect(find.text('Tuyệt vời!'), findsNothing);
+        expect(find.byIcon(Icons.star_rounded), findsNWidgets(5));
+        expect(find.text('Đánh giá'), findsWidgets);
+        // BR-44: đã hiện thì đánh dấu để không hiện lại.
+        expect(FeedbackService.shouldShowRateSheet(), isFalse);
       },
     );
   });

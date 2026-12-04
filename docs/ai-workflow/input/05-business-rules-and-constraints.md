@@ -235,6 +235,7 @@ Tóm tắt giá trị cấu hình mặc định (đọc từ `B:config/config.ts
 
 ### BR-34 - Hỏi đánh giá app (rate dialog)
 - Điều kiện tự hỏi: chưa từng mở cửa hàng, số lần mở >= 5 (`promptAfterOpens`), và (chưa hỏi lần nào hoặc đã cách lần hỏi trước > 30 ngày `promptCooldown`) (`M:services/application/feedback_service.dart:19-20, 72-78`). Đếm mở app ở shell, chờ 6 giây và không hỏi khi tour đang chạy (`shell_screen.dart:62-67`). App chỉ ghi nhận "đã mở cửa hàng/email", không khẳng định "đã đánh giá/đã gửi" (`feedback_service.dart:13-15`).
+- Ngoài ra có bottom sheet đánh giá hiện **một lần duy nhất** sau khi tour tab Trang chủ kết thúc (BR-44).
 - Test: **Một phần** - `ui_screens_test.dart:316` (dựng dialog); `shouldAutoPrompt` không có test.
 
 ### BR-35 - Lập kế hoạch nhắc (reminder planning)
@@ -279,6 +280,14 @@ Tóm tắt giá trị cấu hình mặc định (đọc từ `B:config/config.ts
 
 ### BR-42 - Lược đồ dữ liệu và migration
 - Client sqflite `Schema.version = 4` (`M:services/storage/schema.dart:5`); server production dùng migration (`synchronize: false`, `migrationsRun: true`, `B:database/database.config.ts:28-29`), 4 migration (`database/migrations/`). Test: **Một phần** - `mobile/test/db_migration_test.dart:16` (chỉ v2->v3; v3->v4 chưa test), backend chạy e2e trên sql.js `synchronize` nên **không** kiểm migration Postgres.
+
+### BR-43 - Sự kiện hiện hành (active event)
+- `EventController.active` là sự kiện duy nhất mà Trang chủ, tab Danh sách, ghi âm, quét AI và nhập nhanh ghi/đọc. Mọi bản ghi mới thuộc sự kiện này (BR-01, BR-09: sự kiện đã đóng không nhận bản ghi mới).
+- Chọn mặc định (khi chưa có lựa chọn thủ công hoặc sự kiện đã chọn bị xoá), `pickDefaultEvent` (`M:utils/event_pick.dart`): (1) sự kiện **đang diễn ra** (`phaseOn == ongoing`; nhiều cái thì ngày diễn ra mới nhất); (2) nếu không có → sự kiện **sắp diễn ra gần nhất**; (3) nếu không có → sự kiện **đã kết thúc gần nhất**; không có sự kiện nào → `null`.
+- Lựa chọn thủ công (sheet "Đổi sự kiện", tạo sự kiện mới) đặt cờ `PrefConst.activeEventPinned` và được giữ cho tới khi sự kiện đó bị xoá; khi đó quay về chọn mặc định. Test: **Có** - `mobile/test/event_pick_test.dart`.
+
+### BR-44 - Bottom sheet đánh giá sau tour (một lần)
+- Khi tour của tab Trang chủ (tab 0) kết thúc (xong hoặc bỏ qua) và `PrefConst.rateSheetShown` chưa đặt và chưa từng mở cửa hàng (`rateStoreOpenedAt == 0`) → hiện `showRateAppSheet()` đúng một lần rồi đặt cờ + `markRatePrompted()` (để dialog tự hỏi BR-34 áp cooldown). Test: **Có** - `mobile/test/rate_sheet_test.dart`.
 
 ---
 

@@ -17,12 +17,17 @@ class GiftListController extends GetxController {
     this._events,
     this._sync, {
     String? eventId,
+    this.followActive = false,
   }) : filter = GiftFilter(eventId: eventId).obs;
 
   final GiftRepository _repo;
   final GiftController _gifts;
   final EventController _events;
   final SyncService _sync;
+
+  /// true (tab Danh sách): luôn chỉ hiện sự kiện hiện hành `EventController.active`;
+  /// chưa có sự kiện -> danh sách rỗng (không trộn các sự kiện).
+  final bool followActive;
 
   final Rx<GiftFilter> filter;
   final RxList<GiftWithEvent> items = <GiftWithEvent>[].obs;
@@ -42,8 +47,22 @@ class GiftListController extends GetxController {
     ever(_gifts.gifts, (_) => reload());
     ever(_sync.dataVersion, (_) => reload());
     ever(_events.events, (_) => reload());
+    if (followActive) {
+      _syncEvent(_events.active.value?.id);
+      ever(_events.active, (e) => _syncEvent(e?.id));
+    }
     reload();
   }
+
+  /// Đổi sự kiện hiện hành: bỏ chọn và nạp lại theo sự kiện mới (bộ lọc khác được giữ).
+  void _syncEvent(String? id) {
+    if (filter.value.eventId == id) return;
+    selected.clear();
+    filter.value = filter.value.copyWith(eventId: id);
+  }
+
+  /// Xoá bộ lọc/tìm kiếm nhưng vẫn giữ sự kiện đang xem.
+  void resetFilter() => filter.value = GiftFilter(eventId: filter.value.eventId);
 
   @override
   void onClose() {
@@ -55,6 +74,15 @@ class GiftListController extends GetxController {
 
   Future<void> reload() async {
     final seq = ++_seq;
+    if (followActive && filter.value.eventId == null) {
+      // Chưa có sự kiện hiện hành: không hiện bản ghi của sự kiện nào.
+      items.clear();
+      selected.clear();
+      totalCount.value = 0;
+      relationships.clear();
+      loading.value = false;
+      return;
+    }
     loading.value = true;
     try {
       final rows = await _repo.search(filter.value);

@@ -12,6 +12,8 @@ class PrefConst {
   static const String iapDemoPlan = 'iap_demo_plan';
   static const String onboardingSeen = 'onboarding_seen';
   static const String activeEventId = 'active_event_id';
+  static const String activeEventPinned = 'active_event_pinned';
+  static const String rateSheetShown = 'rate_sheet_shown';
   static const String deviceId = 'device_id';
   static const String displayName = 'display_name';
   static const String accessToken = 'access_token';

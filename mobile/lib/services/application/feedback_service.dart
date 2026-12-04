@@ -61,6 +61,21 @@ class FeedbackService {
     return opened;
   }
 
+  /// Bottom sheet đánh giá sau tour Trang chủ: chỉ một lần và chưa từng mở cửa hàng (BR-44).
+  static bool rateSheetDue({required bool shown, required int storeOpenedAt}) =>
+      !shown && storeOpenedAt <= 0;
+
+  static bool shouldShowRateSheet() => rateSheetDue(
+    shown: PrefStore.getBool(PrefConst.rateSheetShown, PrefDefaults.rateSheetShown),
+    storeOpenedAt: PrefStore.getInt(PrefConst.rateStoreOpenedAt, PrefDefaults.rateStoreOpenedAt),
+  );
+
+  /// Đánh dấu đã hiện bottom sheet (không hiện lại) và tính như một lần hỏi (cooldown của BR-34).
+  static Future<void> markRateSheetShown() async {
+    await PrefStore.setBool(PrefConst.rateSheetShown, true);
+    await markRatePrompted();
+  }
+
   static Future<void> markRatePrompted() =>
       PrefStore.setInt(PrefConst.rateLastPromptAt, DateTime.now().millisecondsSinceEpoch);
 

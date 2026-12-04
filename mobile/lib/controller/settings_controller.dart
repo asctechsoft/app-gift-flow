@@ -89,6 +89,17 @@ class SettingsController extends GetxController {
     }
   }
 
+  /// true = người dùng tự chọn sự kiện hiện hành (BR-43); false = tự chọn theo `pickDefaultEvent`.
+  bool get activeEventPinned => _p.getBool(PrefConst.activeEventPinned) ?? false;
+
+  Future<void> setActiveEventPinned(bool v) async {
+    if (v) {
+      await _p.setBool(PrefConst.activeEventPinned, true);
+    } else {
+      await _p.remove(PrefConst.activeEventPinned);
+    }
+  }
+
   bool get isSignedIn => accountEmail.value.isNotEmpty;
 
   /// Lưu/xoá thông tin tài khoản Google (null = đăng xuất).

@@ -515,8 +515,9 @@ class AiBadge extends StatelessWidget {
 
 /// Nút "+" tròn nổi (tự vẽ để không bị viền mặc định của FAB).
 class AddFab extends StatelessWidget {
-  const AddFab({super.key, required this.onTap});
+  const AddFab({super.key, required this.onTap, this.icon = Icons.add_rounded});
   final VoidCallback onTap;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -539,7 +540,7 @@ class AddFab extends StatelessWidget {
             ),
           ],
         ),
-        child: const Icon(Icons.add_rounded, color: Colors.white, size: 30),
+        child: Icon(icon, color: Colors.white, size: 30),
       ),
     ),
   );

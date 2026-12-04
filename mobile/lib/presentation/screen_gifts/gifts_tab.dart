@@ -11,12 +11,14 @@ import 'package:speech_to_text/speech_to_text.dart' as stt;
 import '../../controller/event_controller.dart';
 import '../../controller/gift_controller.dart';
 import '../../controller/gift_list_controller.dart';
+import '../../models/data_models/gift_event.dart';
 import '../../models/data_models/gift_record.dart';
 import '../../models/ui_models/gift_status.dart';
 import '../../repository/gift_filter.dart';
 import '../../services/application/speech_logic.dart';
 import '../../utils/money.dart';
 import '../../utils/toast_utils.dart';
+import '../../values/app_assets.dart';
 import '../../values/app_colors.dart';
 import '../../values/route_name.dart';
 import '../common_components/components.dart';
@@ -113,6 +115,7 @@ class _GiftsTabState extends State<GiftsTab> {
   final TextEditingController _search = TextEditingController();
   final GiftListController c = Get.find<GiftListController>();
   final GiftController giftC = Get.find<GiftController>();
+  final EventController _events = Get.find<EventController>();
   Timer? _debounce;
 
   // Tìm kiếm bằng giọng nói (nhận dạng trên máy, tiếng Việt).
@@ -283,13 +286,19 @@ class _GiftsTabState extends State<GiftsTab> {
 
   // ----------------------------------------------------------- hành động
 
-  Future<void> _confirmSelected() async {
-    final (ok, skipped) = await c.confirmSelected();
-    if (ok > 0) Toast.show('list_confirmed'.trParams({'args1': '$ok'}));
-    if (skipped > 0) {
-      Toast.show('list_confirm_skipped'.trParams({'args1': '$skipped'}));
+  /// Menu "+": Giọng nói / AI Scan / Nhập nhanh - đều ghi vào sự kiện hiện hành (BR-43).
+  Future<void> _openAddMenu() async {
+    final v = await showGiftAddMenu();
+    switch (v) {
+      case GiftAddAction.voice:
+        guardActiveEvent(() => Get.toNamed(RouteName.recording));
+      case GiftAddAction.scan:
+        guardActiveEvent(() => Get.toNamed(RouteName.scan));
+      case GiftAddAction.quick:
+        guardActiveEvent(() => showQuickEntry());
+      case null:
+        break;
     }
-    if (ok == 0 && skipped == 0) Toast.show('list_nothing_to_confirm'.tr);
   }
 
   void _editSelected() {
@@ -390,67 +399,160 @@ class _GiftsTabState extends State<GiftsTab> {
   @override
   Widget build(BuildContext context) => SafeArea(
     bottom: false,
-    child: Stack(
-      children: [
-        Column(
+    child: Obx(() {
+      if (!_events.loaded.value) {
+        return Column(
           children: [
-            _header(),
-            Expanded(
-              child: Obx(() {
-                final f = c.filter.value;
-                final items = c.items.toList();
-                return ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 190),
-                  children: [
-                    TourAnchor(id: TourAnchors.giftsSearch, child: _searchRow(f)),
-                    const SizedBox(height: 10),
-                    _chips(f),
-                    const SizedBox(height: 10),
-                    _summary(),
-                    const SizedBox(height: 8),
-                    if (c.loading.value && items.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(30),
-                        child: Center(child: CircularProgressIndicator()),
-                      )
-                    else if (items.isEmpty && f.hasAny)
-                      SizedBox(
-                        height: 280,
-                        child: EmptyState(
-                          icon: Icons.inbox_outlined,
-                          title: 'gifts_no_result'.tr,
-                          actionLabel: 'filter_reset'.tr,
-                          onAction: () {
-                            _search.clear();
-                            c.setFilter(const GiftFilter());
-                          },
-                        ),
-                      )
-                    else if (items.isEmpty)
-                      GiftsEmptyState(
-                        onVoice: () => guardActiveEvent(() => Get.toNamed(RouteName.recording)),
-                        onManual: () => guardActiveEvent(() => Get.toNamed(RouteName.giftEdit)),
-                        onScan: () => guardActiveEvent(() => Get.toNamed(RouteName.scan)),
-                      )
-                    else
-                      ..._groups(items),
-                  ],
-                );
-              }),
+            _header(showActions: false),
+            const Expanded(child: Center(child: CircularProgressIndicator())),
+          ],
+        );
+      }
+      // Chưa có sự kiện nào: trạng thái trống, không có danh sách / nút "+".
+      final ev = _events.active.value;
+      if (ev == null) return _noEvent();
+      return Stack(
+        children: [
+          Column(
+            children: [
+              _header(),
+              Expanded(child: _list(ev)),
+            ],
+          ),
+          Positioned(right: 16, bottom: 178, child: AddFab(onTap: _openAddMenu)),
+          Positioned(left: 16, right: 16, bottom: 100, child: _selectionBar()),
+        ],
+      );
+    }),
+  );
+
+  Widget _noEvent() => Column(
+    children: [
+      _header(showActions: false),
+      Expanded(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 130),
+          children: [
+            SoftCard(
+              child: EmptyState(
+                icon: Icons.event_outlined,
+                asset: AppAssets.emptyEvent,
+                title: 'home_no_event'.tr,
+                message: 'home_no_event_msg'.tr,
+                actionLabel: 'event_create'.tr,
+                onAction: () => Get.toNamed(
+                  RouteName.eventEdit,
+                  arguments: {'first': true},
+                ),
+              ),
             ),
           ],
         ),
-        Positioned(
-          right: 16,
-          bottom: 178,
-          child: AddFab(onTap: showAddMenu),
-        ),
-        Positioned(left: 16, right: 16, bottom: 100, child: _selectionBar()),
-      ],
-    ),
+      ),
+    ],
   );
 
-  Widget _header() => Padding(
+  Widget _list(GiftEvent ev) => Obx(() {
+    final f = c.filter.value;
+    final items = c.items.toList();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 190),
+      children: [
+        _eventCard(ev),
+        const SizedBox(height: 12),
+        _summary(),
+        const SizedBox(height: 12),
+        TourAnchor(id: TourAnchors.giftsSearch, child: _searchRow(f)),
+        const SizedBox(height: 10),
+        _chips(f),
+        const SizedBox(height: 8),
+        if (c.loading.value && items.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(30),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (items.isEmpty && f.hasAny)
+          SizedBox(
+            height: 280,
+            child: EmptyState(
+              icon: Icons.inbox_outlined,
+              title: 'gifts_no_result'.tr,
+              actionLabel: 'filter_reset'.tr,
+              onAction: () {
+                _search.clear();
+                c.resetFilter();
+              },
+            ),
+          )
+        else if (items.isEmpty)
+          GiftsEmptyState(
+            onVoice: () => guardActiveEvent(() => Get.toNamed(RouteName.recording)),
+            onManual: () => guardActiveEvent(() => Get.toNamed(RouteName.giftEdit)),
+            onScan: () => guardActiveEvent(() => Get.toNamed(RouteName.scan)),
+          )
+        else
+          ..._groups(items),
+      ],
+    );
+  });
+
+  /// Thẻ sự kiện hiện hành; chạm để đổi sự kiện.
+  Widget _eventCard(GiftEvent ev) {
+    final ph = phaseStyle(ev.phaseOn(DateTime.now()));
+    return GestureDetector(
+      onTap: showEventSwitcherSheet,
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: AppColors.primary, width: 1.4),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withValues(alpha: 0.10),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            EventThumb(type: ev.type, size: 52),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          ev.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      StatusPill(label: ph.label, color: ph.color, bg: ph.bg),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    DateFmt.display(ev.eventDate),
+                    style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.textSecondary),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _header({bool showActions = true}) => Padding(
     padding: const EdgeInsets.fromLTRB(20, 14, 8, 8),
     child: Row(
       children: [
@@ -472,29 +574,31 @@ class _GiftsTabState extends State<GiftsTab> {
             ],
           ),
         ),
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.border),
+        if (showActions) ...[
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.border),
+            ),
+            child: IconButton(
+              tooltip: 'set_export'.tr,
+              padding: EdgeInsets.zero,
+              icon: const Icon(Icons.file_download_outlined, color: AppColors.primary, size: 22),
+              onPressed: () => Get.toNamed(RouteName.export),
+            ),
           ),
-          child: IconButton(
-            tooltip: 'set_export'.tr,
-            padding: EdgeInsets.zero,
-            icon: const Icon(Icons.file_download_outlined, color: AppColors.primary, size: 22),
-            onPressed: () => Get.toNamed(RouteName.export),
+          TourAnchor(
+            id: TourAnchors.giftsMenu,
+            child: IconButton(
+              tooltip: 'more'.tr,
+              icon: const Icon(Icons.more_vert_rounded),
+              onPressed: _headerMenu,
+            ),
           ),
-        ),
-        TourAnchor(
-          id: TourAnchors.giftsMenu,
-          child: IconButton(
-            tooltip: 'more'.tr,
-            icon: const Icon(Icons.more_vert_rounded),
-            onPressed: _headerMenu,
-          ),
-        ),
+        ],
       ],
     ),
   );
@@ -888,13 +992,15 @@ class _GiftsTabState extends State<GiftsTab> {
 
   Widget _selectionBar() => Obx(() {
     final n = c.selected.length;
-    final enabled = n > 0;
+    // Chỉ hiện thanh thao tác khi đã chọn ít nhất một dòng (F-05 AC8).
+    if (n == 0) return const SizedBox.shrink();
     Widget action(IconData i, String l, VoidCallback onTap, {Color? color}) =>
         Expanded(
           child: GestureDetector(
-            onTap: enabled ? onTap : null,
-            child: Opacity(
-              opacity: enabled ? 1 : 0.45,
+            onTap: onTap,
+            behavior: HitTestBehavior.opaque,
+            child: SizedBox(
+              height: 40,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -936,7 +1042,7 @@ class _GiftsTabState extends State<GiftsTab> {
       child: Row(
         children: [
           GestureDetector(
-            onTap: n > 0 ? c.clearSelection : c.selectAll,
+            onTap: n >= c.items.length ? c.clearSelection : c.selectAll,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
@@ -954,7 +1060,6 @@ class _GiftsTabState extends State<GiftsTab> {
             ),
           ),
           const SizedBox(width: 6),
-          action(Icons.check_circle_outline_rounded, 'confirm'.tr, _confirmSelected),
           action(Icons.edit_outlined, 'edit'.tr, _editSelected),
           action(Icons.delete_outline_rounded, 'delete'.tr, _deleteSelected,
               color: AppColors.danger),

@@ -14,6 +14,7 @@ import 'services/storage/pref_store.dart';
 import 'tour/tour_controller.dart';
 import 'tour/tour_overlay.dart';
 import 'utils/app_localize.dart';
+import 'utils/keyboard_inset.dart';
 import 'controller/event_controller.dart';
 import 'controller/gift_list_controller.dart';
 import 'controller/invitation_controller.dart';
@@ -99,7 +100,7 @@ Future<void> _setupDependencies() async {
     permanent: true,
   );
   Get.put(
-    GiftListController(gifts, giftC, eventC, sync),
+    GiftListController(gifts, giftC, eventC, sync, followActive: true),
     permanent: true,
   );
   Get.put(PlanController(plan, eventC, sync), permanent: true);
@@ -135,7 +136,8 @@ class GiftFlowApp extends StatelessWidget {
         getPages: AppPages.pages,
         // Hỗ trợ chữ lớn tới 1.3x nhưng không phá layout.
         builder: (context, child) {
-          final mq = MediaQuery.of(context);
+          // Sửa viewInsets bàn phím bị cộng đôi khi Android đã thu nhỏ cửa sổ (C-01).
+          final mq = KeyboardInsetFix.apply(MediaQuery.of(context));
           return MediaQuery(
             data: mq.copyWith(
               textScaler: mq.textScaler.clamp(

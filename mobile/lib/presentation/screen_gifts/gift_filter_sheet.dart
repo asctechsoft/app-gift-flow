@@ -222,8 +222,11 @@ class _FilterSheetState extends State<_FilterSheet> {
                   _section('chip_relationship'.tr, _relationChips()),
                   const SizedBox(height: 10),
                   _section('filter_amount'.tr, _amountRow()),
-                  const SizedBox(height: 10),
-                  _section('filter_event'.tr, _eventList()),
+                  // Danh sách đã gắn với một sự kiện -> không lọc theo loại sự kiện (F-05 AC9).
+                  if (_f.eventId == null) ...[
+                    const SizedBox(height: 10),
+                    _section('filter_event'.tr, _eventList()),
+                  ],
                 ],
               ),
             ),

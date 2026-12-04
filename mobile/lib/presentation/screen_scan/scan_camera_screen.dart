@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../controller/envelope_scan_controller.dart';
+import '../../utils/scan_crop.dart';
 import '../../utils/toast_utils.dart';
 import '../../values/app_colors.dart';
 import '../../values/route_name.dart';
@@ -117,6 +118,11 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
   bool _starting = true;
   bool _shooting = false;
   bool _opening = false;
+  final GlobalKey _bodyKey = GlobalKey();
+  final GlobalKey _frameKey = GlobalKey();
+
+  bool get _canFlash =>
+      _cams.isNotEmpty && _cams[_idx].lensDirection != CameraLensDirection.front;
 
   @override
   void initState() {
@@ -180,21 +186,36 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
   }
 
   Future<void> _openCamera() async {
+    // Gỡ controller cũ khỏi cây widget TRƯỚC khi dispose: dựng CameraPreview bằng controller
+    // đã dispose làm màn hình đen khi đổi camera.
     final old = _cam;
+    if (mounted) {
+      setState(() {
+        _cam = null;
+        _starting = true;
+      });
+    }
+    await old?.dispose();
+    if (!mounted) return;
     final c = CameraController(_cams[_idx], ResolutionPreset.high, enableAudio: false);
     try {
       await c.initialize();
-      await c.setFlashMode(_flash);
     } catch (_) {
       await c.dispose();
       if (mounted) setState(() => _starting = false);
       Toast.show('scan_cam_failed'.tr);
       return;
     }
-    await old?.dispose();
     if (!mounted) {
       await c.dispose();
       return;
+    }
+    // Camera trước thường không có flash: tắt trạng thái đèn thay vì giữ nút "bật" giả.
+    if (_cams[_idx].lensDirection == CameraLensDirection.front) _flash = FlashMode.off;
+    try {
+      await c.setFlashMode(_flash);
+    } catch (_) {
+      _flash = FlashMode.off;
     }
     setState(() {
       _cam = c;
@@ -204,19 +225,43 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
 
   Future<void> _toggleFlash() async {
     final c = _cam;
-    if (c == null) return;
+    if (c == null || !c.value.isInitialized) return;
+    if (!_canFlash) {
+      Toast.show('scan_flash_unavailable'.tr);
+      return;
+    }
     final next = _flash == FlashMode.off ? FlashMode.torch : FlashMode.off;
     try {
       await c.setFlashMode(next);
-      setState(() => _flash = next);
-    } catch (_) {}
+      if (mounted) setState(() => _flash = next);
+    } catch (_) {
+      Toast.show('scan_flash_unavailable'.tr);
+    }
   }
 
   Future<void> _switchCamera() async {
-    if (_cams.length < 2) return;
-    _idx = (_idx + 1) % _cams.length;
-    setState(() => _starting = true);
+    if (_cams.length < 2 || _opening || _shooting) return;
+    final next = nextCameraIndex(_cams.map((c) => c.lensDirection).toList(), _idx);
+    if (next == _idx) return;
+    _idx = next;
     await _open();
+  }
+
+  /// Vùng khung quét (0..1 trên ảnh chụp) để cắt ảnh; null nếu chưa đo được bố cục.
+  Rect? _frameCrop(CameraController c) {
+    final body = _bodyKey.currentContext?.findRenderObject();
+    final frame = _frameKey.currentContext?.findRenderObject();
+    final p = c.value.previewSize;
+    if (body is! RenderBox || frame is! RenderBox || !body.hasSize || !frame.hasSize || p == null) {
+      return null;
+    }
+    final origin = frame.localToGlobal(Offset.zero, ancestor: body);
+    return cropRectForFrame(
+      screen: body.size,
+      // previewSize của plugin là ngang (rộng > cao); màn hình dọc nên đảo lại.
+      previewPortrait: Size(p.height, p.width),
+      frame: origin & frame.size,
+    );
   }
 
   Future<void> _shoot() async {
@@ -225,8 +270,15 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
     setState(() => _shooting = true);
     try {
       final f = await c.takePicture();
-      final bytes = await f.readAsBytes();
-      await _scan.useImage(bytes, runAi: _auto);
+      var bytes = await f.readAsBytes();
+      // Chỉ giữ phần ảnh nằm trong khung quét (F-04 AC5).
+      final crop = _frameCrop(c);
+      var framed = false;
+      if (crop != null && crop.width > 0.05 && crop.height > 0.05) {
+        bytes = await cropJpeg(bytes, crop);
+        framed = true;
+      }
+      await _scan.useImage(bytes, runAi: _auto, framed: framed);
       if (!mounted) return;
       await Get.toNamed<void>(RouteName.scanConfirm);
       _scan.reset();
@@ -237,20 +289,13 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
     }
   }
 
-  void _help() => Get.dialog<void>(
-    AlertDialog(
-      title: Text('scan_help_title'.tr),
-      content: Text('scan_help_body'.tr),
-      actions: [TextButton(onPressed: Get.back, child: Text('close'.tr))],
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     final cam = _cam;
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
+        key: _bodyKey,
         fit: StackFit.expand,
         children: [
           if (cam != null && cam.value.isInitialized)
@@ -333,8 +378,6 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
         ),
         _circle(_flash == FlashMode.torch ? Icons.flash_on_rounded : Icons.flash_off_rounded, _toggleFlash,
             active: _flash == FlashMode.torch),
-        const SizedBox(width: 8),
-        _circle(Icons.help_outline_rounded, _help),
       ],
     ),
   );
@@ -369,8 +412,9 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
     builder: (ctx, box) {
       final w = box.maxWidth - 40;
       return SizedBox(
+        key: _frameKey,
         width: w,
-        height: w / 1.9,
+        height: w / kScanFrameRatio,
         child: CustomPaint(painter: _CornerPainter()),
       );
     },

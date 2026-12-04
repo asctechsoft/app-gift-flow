@@ -5,6 +5,7 @@ import '../models/data_models/gift_event.dart';
 import '../repository/event_repository.dart';
 import '../repository/gift_repository.dart';
 import '../services/application/sync_service.dart';
+import '../utils/event_pick.dart';
 import 'settings_controller.dart';
 
 /// Danh sách sự kiện + sự kiện đang chọn (permanent).
@@ -36,17 +37,23 @@ class EventController extends GetxController {
   Future<void> load() async {
     events.assignAll(await _repo.list());
     final id = _settings.activeEventId;
-    GiftEvent? a = events.firstWhereOrNull((e) => e.id == id);
-    // Không còn sự kiện đã chọn -> lấy sự kiện đang diễn ra đầu tiên.
-    a ??= events.firstWhereOrNull((e) => !e.isClosed);
+    // Chỉ giữ lựa chọn cũ khi người dùng tự chọn (ghim) và sự kiện còn tồn tại (BR-43).
+    GiftEvent? a;
+    if (_settings.activeEventPinned) {
+      a = events.firstWhereOrNull((e) => e.id == id);
+      if (a == null) await _settings.setActiveEventPinned(false);
+    }
+    a ??= pickDefaultEvent(events, DateTime.now());
     active.value = a;
     await _settings.setActiveEventId(a?.id);
     await refreshTotals();
     loaded.value = true;
   }
 
+  /// Người dùng chọn thủ công một sự kiện làm sự kiện hiện hành (được ghim).
   Future<void> setActive(String id) async {
     await _settings.setActiveEventId(id);
+    await _settings.setActiveEventPinned(true);
     active.value = events.firstWhereOrNull((e) => e.id == id);
   }
 

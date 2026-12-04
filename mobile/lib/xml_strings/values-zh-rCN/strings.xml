@@ -323,7 +323,7 @@
     <string name="stats_trend">礼金趋势</string>
     <string name="top_givers_full">礼金榜</string>
     <string name="gifts_title">礼金名单</string>
-    <string name="gifts_subtitle">管理所有红包和宾客</string>
+    <string name="gifts_subtitle">按活动管理礼金</string>
     <string name="gifts_search_hint">搜索姓名、关系、金额...</string>
     <string name="gifts_search_voice">语音搜索</string>
     <string name="gifts_empty_title">还没有红包</string>
@@ -843,4 +843,13 @@
     <string name="splash_error">无法加载数据。</string>
     <string name="splash_retry">重试</string>
     <string name="currency_suffix">VND</string>
+    <string name="gift_menu_voice">语音</string>
+    <string name="gift_menu_voice_sub">录音并提取信息</string>
+    <string name="gift_menu_scan">AI 扫描</string>
+    <string name="gift_menu_scan_sub">扫描红包和单据</string>
+    <string name="gift_menu_quick">快速录入</string>
+    <string name="gift_menu_quick_sub">手动添加信息</string>
+    <string name="gifts_switch_event">切换活动</string>
+    <string name="gifts_switch_event_sub">选择要管理的活动</string>
+    <string name="scan_flash_unavailable">此摄像头没有闪光灯</string>
 </resources>

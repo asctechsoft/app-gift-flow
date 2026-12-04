@@ -8,5 +8,7 @@ class PrefDefaults {
   static const int rateLastPromptAt = 0;
   static const int rateStoreOpenedAt = 0;
   static const int appOpenCount = 0;
+  static const bool rateSheetShown = false;
+  static const bool activeEventPinned = false;
   static const String iapDemoPlan = '';
 }

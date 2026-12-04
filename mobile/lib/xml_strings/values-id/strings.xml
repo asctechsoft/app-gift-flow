@@ -323,7 +323,7 @@
     <string name="stats_trend">Tren uang sumbangan</string>
     <string name="top_givers_full">Penyumbang teratas</string>
     <string name="gifts_title">Daftar sumbangan</string>
-    <string name="gifts_subtitle">Kelola semua amplop dan tamu</string>
+    <string name="gifts_subtitle">Kelola uang hadiah per acara</string>
     <string name="gifts_search_hint">Cari nama, hubungan, jumlah...</string>
     <string name="gifts_search_voice">Cari dengan suara</string>
     <string name="gifts_empty_title">Belum ada amplop</string>
@@ -843,4 +843,13 @@
     <string name="splash_error">Tidak dapat memuat data.</string>
     <string name="splash_retry">Coba lagi</string>
     <string name="currency_suffix">VND</string>
+    <string name="gift_menu_voice">Suara</string>
+    <string name="gift_menu_voice_sub">Rekam dan ekstrak informasi</string>
+    <string name="gift_menu_scan">Pindai AI</string>
+    <string name="gift_menu_scan_sub">Pindai amplop dan kuitansi</string>
+    <string name="gift_menu_quick">Input cepat</string>
+    <string name="gift_menu_quick_sub">Tambah informasi manual</string>
+    <string name="gifts_switch_event">Ganti acara</string>
+    <string name="gifts_switch_event_sub">Pilih acara yang ingin dikelola</string>
+    <string name="scan_flash_unavailable">Kamera ini tidak memiliki flash</string>
 </resources>
