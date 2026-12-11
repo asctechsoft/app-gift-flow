@@ -18,8 +18,10 @@ import '../presentation/screen_splash/splash_screen.dart';
 import '../presentation/screen_statistics/statistics_screen.dart';
 import '../presentation/screens_onboarding/onboarding_screen.dart';
 import '../presentation/screens_onboarding/language_screen.dart';
+import '../presentation/screens_onboarding/login_screen.dart';
 import '../presentation/screens_iap/premium_screen.dart';
 import '../controller/language_controller.dart';
+import '../presentation/screens_settings/feedback_screen.dart';
 import '../presentation/screens_settings/settings_sub_screens.dart';
 import 'route_name.dart';
 
@@ -31,6 +33,11 @@ class AppPages {
     GetPage(
       name: RouteName.onboarding,
       page: () => const OnboardingScreen(),
+      transition: Transition.fadeIn,
+    ),
+    GetPage(
+      name: RouteName.login,
+      page: () => const LoginScreen(),
       transition: Transition.fadeIn,
     ),
     GetPage(
@@ -66,6 +73,7 @@ class AppPages {
         Get.put(LanguageController(fromSettings: fromSettings));
       }),
     ),
+    GetPage(name: RouteName.feedback, page: () => const FeedbackScreen()),
     GetPage(name: RouteName.premium, page: () => const PremiumScreen()),
     GetPage(name: RouteName.scanGallery, page: () => const EnvelopePickerScreen()),
     GetPage(name: RouteName.scanConfirm, page: () => const EnvelopeConfirmScreen()),

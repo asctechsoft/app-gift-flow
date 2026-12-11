@@ -1,4 +1,4 @@
-# Vận hành GiftFlow API
+# Vận hành Gift Voice API
 
 ## Trước khi deploy VPS 76.13.16.235 (cần owner xác nhận)
 1. Xác nhận đúng VPS, tài khoản SSH, distro, CPU/RAM/disk, port đang dùng, firewall, backup hiện có.

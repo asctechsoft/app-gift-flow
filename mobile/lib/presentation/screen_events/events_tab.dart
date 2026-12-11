@@ -1,3 +1,5 @@
+import '../../controller/settings_controller.dart';
+import 'package:asc_common/asc_common.dart';
 import '../../tour/tour_anchor.dart';
 import '../../tour/tour_steps.dart';
 import '../../values/app_assets.dart';
@@ -6,6 +8,7 @@ import 'package:get/get.dart';
 
 import '../../controller/event_controller.dart';
 import '../../models/data_models/gift_event.dart';
+import '../../utils/analytics.dart';
 import '../../utils/date_fmt.dart';
 import '../../utils/money.dart';
 import '../../values/app_colors.dart';
@@ -48,7 +51,11 @@ class _EventsTabState extends State<EventsTab> {
         final list = _phase == null
             ? all
             : all.where((e) => e.phaseOn(now) == _phase).toList();
-        final totalVnd = all.fold<int>(0, (a, e) => a + (c.totals[e.id] ?? 0));
+        // Tổng nhóm theo tiền tệ, không cộng khác loại (F-17). Tiền mặc định đứng đầu.
+        final totalsByCur = <String, int>{};
+        for (final e in all) {
+          totalsByCur[e.currency] = (totalsByCur[e.currency] ?? 0) + (c.totals[e.id] ?? 0);
+        }
         final guests = all.fold<int>(0, (a, e) => a + (stats[e.id]?.guests ?? 0));
 
         return ListView(
@@ -83,7 +90,7 @@ class _EventsTabState extends State<EventsTab> {
               ],
             ),
             const SizedBox(height: 12),
-            TourAnchor(id: TourAnchors.eventsOverview, child: _overview(all.length, totalVnd, guests)),
+            TourAnchor(id: TourAnchors.eventsOverview, child: _overview(all.length, totalsByCur, guests)),
             const SizedBox(height: 14),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -116,15 +123,27 @@ class _EventsTabState extends State<EventsTab> {
               const SizedBox(height: 12),
             ],
             TourAnchor(id: TourAnchors.eventsCreate, child: _createButton()),
-            const SizedBox(height: 14),
-            _tip(),
           ],
         );
       }),
     );
   }
 
-  Widget _overview(int events, int totalVnd, int guests) => Container(
+  /// Một tiền: số tiền; nhiều tiền: tiền lớn nhất + "+N" (không cộng khác loại).
+  String _totalLabel(Map<String, int> byCur) {
+    if (byCur.isEmpty) return Money.format(0);
+    final def = Get.find<SettingsController>().defaultCurrency;
+    final keys = byCur.keys.toList()
+      ..sort((a, b) {
+        if (a == def) return -1;
+        if (b == def) return 1;
+        return (byCur[b] ?? 0).compareTo(byCur[a] ?? 0);
+      });
+    final first = Money.format(byCur[keys.first] ?? 0, currency: keys.first);
+    return keys.length == 1 ? first : '$first +${keys.length - 1}';
+  }
+
+  Widget _overview(int events, Map<String, int> totals, int guests) => Container(
     padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
     decoration: BoxDecoration(
       gradient: const LinearGradient(
@@ -156,7 +175,7 @@ class _EventsTabState extends State<EventsTab> {
         Row(
           children: [
             _ov(Icons.event_note_rounded, '$events', 'events_count'.tr),
-            _ov(Icons.savings_outlined, Money.format(totalVnd),
+            _ov(Icons.savings_outlined, _totalLabel(totals),
                 'home_total'.tr, flex: 3),
             _ov(Icons.groups_rounded, '$guests', 'kpi_guests'.tr),
           ],
@@ -204,8 +223,11 @@ class _EventsTabState extends State<EventsTab> {
     final sel = _phase == p;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
-      child: GestureDetector(
-        onTap: () => setState(() => _phase = p),
+      child: AppTouchable(borderRadius: BorderRadius.circular(22), 
+        onTap: () {
+          if (_phase != p) Analytics.buttonTap('events', 'phase_${p?.name ?? 'all'}');
+          setState(() => _phase = p);
+        },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
@@ -257,9 +279,15 @@ class _EventsTabState extends State<EventsTab> {
         ],
       ),
     );
-    return GestureDetector(
-      onTap: () => Get.toNamed(RouteName.eventDetail, arguments: {'id': e.id}),
-      onLongPress: () => showEventMenu(c, e),
+    return AppTouchable(borderRadius: BorderRadius.circular(22), 
+      onTap: () {
+        Analytics.buttonTap('events', 'event_item');
+        Get.toNamed(RouteName.eventDetail, arguments: {'id': e.id});
+      },
+      onLongPress: () {
+        Analytics.buttonTap('events', 'event_menu_open');
+        showEventMenu(c, e);
+      },
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
         decoration: BoxDecoration(
@@ -327,7 +355,7 @@ class _EventsTabState extends State<EventsTab> {
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  Money.format(c.totals[e.id] ?? 0),
+                                  Money.format(c.totals[e.id] ?? 0, currency: e.currency),
                                   style: const TextStyle(
                                     color: AppColors.primary,
                                     fontWeight: FontWeight.w800,
@@ -374,8 +402,11 @@ class _EventsTabState extends State<EventsTab> {
     );
   }
 
-  Widget _createButton() => GestureDetector(
-    onTap: () => Get.toNamed(RouteName.eventEdit),
+  Widget _createButton() => AppTouchable(borderRadius: BorderRadius.circular(18), 
+    onTap: () {
+      Analytics.buttonTap('events', 'create_event');
+      Get.toNamed(RouteName.eventEdit);
+    },
     child: Container(
       padding: const EdgeInsets.symmetric(vertical: 16),
       decoration: BoxDecoration(
@@ -397,58 +428,6 @@ class _EventsTabState extends State<EventsTab> {
           Text(
             'event_create'.tr,
             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15),
-          ),
-        ],
-      ),
-    ),
-  );
-
-  Widget _tip() => GestureDetector(
-    onTap: () => Get.toNamed(RouteName.eventEdit),
-    child: Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFEBDDFF), Color(0xFFDCCBFB)],
-        ),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        children: [
-          const Text('🎁', style: TextStyle(fontSize: 38)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'events_tip_title'.tr,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                  ),
-                ),
-                Text(
-                  'events_tip_msg'.tr,
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            width: 34,
-            height: 34,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.chevron_right_rounded,
-              color: AppColors.primary,
-            ),
           ),
         ],
       ),

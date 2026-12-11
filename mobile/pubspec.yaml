@@ -1,5 +1,5 @@
 name: gift_flow
-description: "GiftFlow AI - quản lý tiền mừng cưới bằng giọng nói."
+description: "Gift Voice - quản lý tiền mừng cưới bằng giọng nói."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -38,6 +38,12 @@ dependencies:
   cupertino_icons: ^1.0.8
   asc_common:
     path: ../../asc_common
+  # Firebase + AdMob + consent (UMP) dùng chung với muvik. Ghim commit để upstream
+  # push không làm vỡ build; đổi `ref` rồi `flutter pub get` để cập nhật.
+  dsp_base:
+    git:
+      url: https://github.com/asctechsoft/dsp_base_app.git
+      ref: 153db65
   get: ^4.7.3
   sqflite: ^2.4.5
   path: ^1.9.1
@@ -56,8 +62,9 @@ dependencies:
   google_mlkit_text_recognition: ^0.17.1
   image_picker: ^1.2.4
   speech_to_text: ^7.5.0
-  firebase_core: ^5.2.0
-  firebase_app_check: ^0.5.2
+  google_mobile_ads: ^9.1.0
+  firebase_core: ^4.0.0
+  firebase_app_check: ^0.4.1+2
   flutter_local_notifications: ^19.5.0
   timezone: ^0.10.1
   home_widget: ^0.10.0
@@ -65,8 +72,11 @@ dependencies:
   photo_manager: ^3.12.0
   image: ^4.3.0
   in_app_review: ^2.0.12
+  in_app_purchase: ^3.3.0
+  in_app_purchase_android: ^0.5.5
   url_launcher: ^6.3.3
   video_player: ^2.11.0
+  lottie: ^3.3.0
 
 dev_dependencies:
   flutter_test:
@@ -95,6 +105,7 @@ flutter:
     - assets/images/webp/
     - assets/images/png/
     - assets/videos/
+    - assets/lottie/
     - lib/xml_strings/values/
     - lib/xml_strings/values-vi/
     - lib/xml_strings/values-fa/
@@ -148,5 +159,5 @@ flutter_launcher_icons:
   ios: true
   image_path: "assets/images/png/img_logo_app.png"
   remove_alpha_ios: true
-  adaptive_icon_background: "#FAF8FF"
-  adaptive_icon_foreground: "assets/images/png/img_logo_app.png"
+  adaptive_icon_background: "#E6DCFA"
+  adaptive_icon_foreground: "assets/images/png/img_logo_app_adaptive.png"

@@ -1,3 +1,4 @@
+import 'package:asc_common/asc_common.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../../controller/envelope_scan_controller.dart';
+import '../../utils/analytics.dart';
 import '../../utils/toast_utils.dart';
 import '../../values/app_colors.dart';
 import '../../values/route_name.dart';
@@ -40,6 +42,7 @@ class _EnvelopePickerScreenState extends State<EnvelopePickerScreen> {
   @override
   void initState() {
     super.initState();
+    Analytics.scanStart('gallery');
     _scan.reset();
     _scroll.addListener(() {
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 600) _loadMore();
@@ -101,6 +104,7 @@ class _EnvelopePickerScreenState extends State<EnvelopePickerScreen> {
   Future<void> _use() async {
     final a = _picked;
     if (a == null || _using) return;
+    Analytics.buttonTap('scan', 'use_photo');
     setState(() => _using = true);
     try {
       final Uint8List? bytes = await a.thumbnailDataWithSize(const ThumbnailSize(1600, 1600), quality: 90);
@@ -133,7 +137,10 @@ class _EnvelopePickerScreenState extends State<EnvelopePickerScreen> {
                     IconButton(
                       tooltip: 'back'.tr,
                       icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-                      onPressed: Get.back,
+                      onPressed: () {
+                        Analytics.buttonTap('scan', 'picker_back');
+                        Get.back();
+                      },
                     ),
                     Expanded(
                       child: Text(
@@ -165,7 +172,7 @@ class _EnvelopePickerScreenState extends State<EnvelopePickerScreen> {
 
   Widget _tabs() {
     Widget t(String label, IconData i, bool on, VoidCallback onTap) => Expanded(
-      child: GestureDetector(
+      child: AppTouchable(borderRadius: BorderRadius.circular(14), 
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
@@ -201,8 +208,14 @@ class _EnvelopePickerScreenState extends State<EnvelopePickerScreen> {
       ),
       child: Row(
         children: [
-          t('scan_tab_all'.tr, Icons.image_outlined, !_albumsTab, () => setState(() => _albumsTab = false)),
-          t('scan_tab_album'.tr, Icons.folder_outlined, _albumsTab, () => setState(() => _albumsTab = true)),
+          t('scan_tab_all'.tr, Icons.image_outlined, !_albumsTab, () {
+            if (_albumsTab) Analytics.buttonTap('scan', 'tab_all');
+            setState(() => _albumsTab = false);
+          }),
+          t('scan_tab_album'.tr, Icons.folder_outlined, _albumsTab, () {
+            if (!_albumsTab) Analytics.buttonTap('scan', 'tab_album');
+            setState(() => _albumsTab = true);
+          }),
         ],
       ),
     );
@@ -251,6 +264,7 @@ class _EnvelopePickerScreenState extends State<EnvelopePickerScreen> {
             subtitle: Text('${snap.data ?? 0}'),
             trailing: _current?.id == a.id ? Icon(Icons.check_rounded, color: AppColors.primary) : null,
             onTap: () async {
+              Analytics.buttonTap('scan', 'pick_album');
               setState(() {
                 _current = a;
                 _albumsTab = false;
@@ -312,7 +326,7 @@ class _Thumb extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => AppTouchable(borderRadius: BorderRadius.circular(14), 
     onTap: onTap,
     child: Stack(
       fit: StackFit.expand,

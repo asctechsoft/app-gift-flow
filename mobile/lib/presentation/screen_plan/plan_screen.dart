@@ -1,3 +1,4 @@
+import 'package:asc_common/asc_common.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -5,10 +6,15 @@ import '../../controller/event_controller.dart';
 import '../../controller/plan_controller.dart';
 import '../../models/data_models/plan_models.dart';
 import '../../models/ui_models/gift_status.dart';
+import '../../utils/analytics.dart';
 import '../../utils/date_fmt.dart';
 import '../../utils/money.dart';
 import '../../utils/toast_utils.dart';
+import '../../values/app_assets.dart';
 import '../../values/app_colors.dart';
+import '../../tour/tour_anchor.dart';
+import '../../tour/tour_controller.dart';
+import '../../tour/tour_steps.dart';
 import '../common_components/components.dart';
 import '../common_components/ui_kit.dart';
 import 'plan_sheets.dart';
@@ -29,6 +35,7 @@ class _PlanScreenState extends State<PlanScreen> {
   int _tab = 0;
   final TextEditingController _search = TextEditingController();
   final Set<String> _collapsed = {};
+  late final String _prevMoney;
 
   @override
   void initState() {
@@ -36,11 +43,31 @@ class _PlanScreenState extends State<PlanScreen> {
     final args = (Get.arguments as Map?) ?? const {};
     eventId = args['id'] as String? ?? events.active.value?.id ?? '';
     _tab = (args['tab'] as int?) ?? 0;
+    // Màn Kế hoạch có thể mở cho sự kiện không phải hiện hành: dùng tiền của sự kiện này, trả lại khi đóng.
+    _prevMoney = Money.current;
+    final ev = events.events.firstWhereOrNull((e) => e.id == eventId);
+    if (ev != null) Money.current = ev.currency;
+    Analytics.planView(_tabSlug(_tab));
     WidgetsBinding.instance.addPostFrameCallback((_) => c.open(eventId));
+    // Tour lần đầu vào màn Kế hoạch (chạy một lần; xem lại ở Cài đặt > Xem lại hướng dẫn).
+    if (Get.isRegistered<TourController>()) {
+      Future<void>.delayed(const Duration(milliseconds: 700), () {
+        if (mounted) TourController.to.startTab(planTourGroup);
+      });
+    }
+  }
+
+  static String _tabSlug(int i) => i == 0 ? 'budget' : 'guests';
+
+  /// Đổi tab Ngân sách / Khách mời (chỉ gắn event khi tab thực sự đổi).
+  void _selectTab(int i) {
+    if (_tab != i) Analytics.planView(_tabSlug(i));
+    setState(() => _tab = i);
   }
 
   @override
   void dispose() {
+    Money.current = _prevMoney;
     _search.dispose();
     super.dispose();
   }
@@ -52,18 +79,20 @@ class _PlanScreenState extends State<PlanScreen> {
 
   Future<void> _menu() async {
     Widget tile(IconData i, String t, String v) => ListTile(
-      leading: Icon(i, color: AppColors.primary),
-      title: Text(t),
-      onTap: () => Get.back(result: v),
-    );
+          leading: Icon(i, color: AppColors.primary),
+          title: Text(t),
+          onTap: () => Get.back(result: v),
+        );
     final v = await Get.bottomSheet<String>(
       SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 8),
-            tile(Icons.account_balance_wallet_outlined, 'plan_menu_budget'.tr, 'budget'),
-            tile(Icons.auto_awesome_rounded, 'plan_menu_template'.tr, 'template'),
+            tile(Icons.account_balance_wallet_outlined, 'plan_menu_budget'.tr,
+                'budget'),
+            tile(Icons.auto_awesome_rounded, 'plan_menu_template'.tr,
+                'template'),
             tile(Icons.playlist_add_rounded, 'plan_menu_bulk'.tr, 'bulk'),
             const SizedBox(height: 8),
           ],
@@ -71,13 +100,14 @@ class _PlanScreenState extends State<PlanScreen> {
       ),
       backgroundColor: AppColors.surface,
     );
+    if (v != null) Analytics.planMenuTap(v == 'bulk' ? 'bulk_guests' : v);
     switch (v) {
       case 'budget':
         await showBudgetDialog(c);
       case 'template':
         await _template();
       case 'bulk':
-        setState(() => _tab = 1);
+        _selectTab(1);
         await showPlanBulkGuestSheet(c);
     }
   }
@@ -85,7 +115,9 @@ class _PlanScreenState extends State<PlanScreen> {
   Future<void> _template() async {
     final n = await c.applyWeddingTemplate();
     Toast.show(
-      n > 0 ? 'plan_template_added'.trParams({'args1': '$n'}) : 'plan_template_none'.tr,
+      n > 0
+          ? 'plan_template_added'.trParams({'args1': '$n'})
+          : 'plan_template_none'.tr,
     );
   }
 
@@ -93,73 +125,84 @@ class _PlanScreenState extends State<PlanScreen> {
 
   @override
   Widget build(BuildContext context) => GradientScaffold(
-    body: SafeArea(
-      child: Stack(
-        children: [
-          Column(
+        body: SafeArea(
+          child: Stack(
             children: [
-              _bar(),
-              _tabs(),
-              const SizedBox(height: 8),
-              Expanded(
-                child: Obx(() => _tab == 0 ? _budgetTab() : _guestTab()),
+              Column(
+                children: [
+                  _bar(),
+                  TourAnchor(id: TourAnchors.planTabs, child: _tabs()),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: Obx(() => _tab == 0 ? _budgetTab() : _guestTab()),
+                  ),
+                ],
+              ),
+              Positioned(
+                right: 18,
+                bottom: 22,
+                child: TourAnchor(
+                  id: TourAnchors.planAdd,
+                  child: AddFab(
+                    onTap: () {
+                      Analytics.buttonTap('plan', 'fab_add');
+                      _tab == 0 ? showPlanItemSheet(c) : showPlanGuestSheet(c);
+                    },
+                  ),
+                ),
               ),
             ],
           ),
-          Positioned(
-            right: 18,
-            bottom: 22,
-            child: AddFab(
-              onTap: () => _tab == 0
-                  ? showPlanItemSheet(c)
-                  : showPlanGuestSheet(c),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
+        ),
+      );
 
   Widget _bar() => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-    child: Row(
-      children: [
-        IconButton(
-          tooltip: 'back'.tr,
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: Get.back,
-        ),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'plan_title'.tr,
-                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
-              ),
-              Obx(() {
-                events.events.length;
-                return Text(
-                  _eventName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12.5,
+        padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: 'back'.tr,
+              icon: const Icon(Icons.arrow_back_rounded),
+              onPressed: Get.back,
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'plan_title'.tr,
+                    style: const TextStyle(
+                        fontSize: 19, fontWeight: FontWeight.w800),
                   ),
-                );
-              }),
-            ],
-          ),
+                  Obx(() {
+                    events.events.length;
+                    return Text(
+                      _eventName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12.5,
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+            TourAnchor(
+              id: TourAnchors.planMenu,
+              child: IconButton(
+                tooltip: 'more'.tr,
+                icon: const Icon(Icons.more_vert_rounded),
+                onPressed: () {
+                  Analytics.buttonTap('plan', 'menu');
+                  _menu();
+                },
+              ),
+            ),
+          ],
         ),
-        IconButton(
-          tooltip: 'more'.tr,
-          icon: const Icon(Icons.more_vert_rounded),
-          onPressed: _menu,
-        ),
-      ],
-    ),
-  );
+      );
 
   Widget _tabs() {
     final labels = ['plan_tab_budget'.tr, 'plan_tab_guests'.tr];
@@ -171,8 +214,8 @@ class _PlanScreenState extends State<PlanScreen> {
             Expanded(
               child: Padding(
                 padding: EdgeInsets.only(right: i == 0 ? 8 : 0),
-                child: GestureDetector(
-                  onTap: () => setState(() => _tab = i),
+                child: AppTouchable(borderRadius: BorderRadius.circular(22), 
+                  onTap: () => _selectTab(i),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 160),
                     padding: const EdgeInsets.symmetric(vertical: 11),
@@ -209,10 +252,11 @@ class _PlanScreenState extends State<PlanScreen> {
       for (final cat in PlanCategory.all)
         if (items.any((i) => i.category == cat.key)) cat,
     ];
+    if (items.isEmpty) return _budgetEmpty(s);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
       children: [
-        _budgetCard(s),
+        TourAnchor(id: TourAnchors.planBudget, child: _budgetCard(s)),
         const SizedBox(height: 12),
         Row(
           children: [
@@ -244,42 +288,12 @@ class _PlanScreenState extends State<PlanScreen> {
           label: 'plan_remaining'.tr,
         ),
         const SizedBox(height: 14),
-        if (items.isEmpty)
-          SoftCard(
-            child: Column(
-              children: [
-                const Text('📝', style: TextStyle(fontSize: 40)),
-                const SizedBox(height: 6),
-                Text(
-                  'plan_empty_title'.tr,
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'plan_empty_msg'.tr,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.textSecondary, height: 1.4),
-                ),
-                const SizedBox(height: 14),
-                PrimaryButton(
-                  label: 'plan_menu_template'.tr,
-                  icon: Icons.auto_awesome_rounded,
-                  onPressed: _template,
-                ),
-                const SizedBox(height: 8),
-                SecondaryButton(
-                  label: 'plan_item_add'.tr,
-                  icon: Icons.add_rounded,
-                  onPressed: () => showPlanItemSheet(c),
-                ),
-              ],
-            ),
-          )
-        else ...[
+        ...[
           if (s.byCategory.isNotEmpty) _distribution(s),
           const SizedBox(height: 12),
           for (final cat in cats) ...[
-            _categoryCard(cat, items.where((i) => i.category == cat.key).toList()),
+            _categoryCard(
+                cat, items.where((i) => i.category == cat.key).toList()),
             const SizedBox(height: 10),
           ],
         ],
@@ -287,12 +301,179 @@ class _PlanScreenState extends State<PlanScreen> {
     );
   }
 
+  /// Dòng ngân sách gọn (khi chưa có khoản chi nào): chạm để đặt / sửa tổng ngân sách.
+  Widget _budgetRow(PlanSummary s) {
+    final budget = s.budgetVnd;
+    return AppTouchable(borderRadius: BorderRadius.circular(20), 
+      onTap: () {
+        Analytics.buttonTap('plan', 'budget_row');
+        showBudgetDialog(c);
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.account_balance_wallet_outlined,
+                color: AppColors.primary, size: 28),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'plan_budget_row'.tr,
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.text),
+              ),
+            ),
+            Text(
+              budget == null ? 'plan_budget_set'.tr : Money.format(budget),
+              style: const TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: AppColors.primary),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Tab Ngân sách khi chưa có khoản chi: dòng ngân sách + minh họa + dùng mẫu / thêm khoản chi.
+  Widget _budgetEmpty(PlanSummary s) => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
+        children: [
+          TourAnchor(id: TourAnchors.planBudget, child: _budgetRow(s)),
+          const SizedBox(height: 22),
+          Center(
+              child: Image.asset(AppAssets.planBudgetEmpty,
+                  height: 210, fit: BoxFit.contain)),
+          const SizedBox(height: 16),
+          Text(
+            'plan_empty_title2'.tr,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: AppColors.text),
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              'plan_empty_msg2'.tr,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  color: AppColors.textSecondary, fontSize: 15, height: 1.4),
+            ),
+          ),
+          const SizedBox(height: 22),
+          PrimaryButton(
+            label: 'plan_menu_template'.tr,
+            onPressed: () {
+              Analytics.buttonTap('plan', 'use_template');
+              _template();
+            },
+          ),
+          const SizedBox(height: 4),
+          TextButton.icon(
+            onPressed: () {
+              Analytics.buttonTap('plan', 'add_item');
+              showPlanItemSheet(c);
+            },
+            icon: const Icon(Icons.add_rounded, color: AppColors.primary),
+            label: Text(
+              'plan_item_add'.tr,
+              style: const TextStyle(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16),
+            ),
+          ),
+        ],
+      );
+
+  /// Tab Khách mời khi chưa có khách: minh họa + thêm khách mời.
+  Widget _guestEmpty() => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 110),
+        children: [
+          Center(
+              child: Image.asset(AppAssets.planGuestEmpty,
+                  height: 230, fit: BoxFit.contain)),
+          const SizedBox(height: 18),
+          Text(
+            'plan_guest_empty2'.tr,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: AppColors.text),
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Text(
+              'plan_guest_empty_msg2'.tr,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  color: AppColors.textSecondary, fontSize: 15, height: 1.4),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Center(
+            child: AppTouchable(borderRadius: BorderRadius.circular(30), 
+              onTap: () {
+                Analytics.buttonTap('plan', 'add_guest');
+                showPlanGuestSheet(c);
+              },
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 30, vertical: 16),
+                decoration: BoxDecoration(
+                  gradient: AppColors.primaryGradient,
+                  borderRadius: BorderRadius.circular(30),
+                  boxShadow: [
+                    BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.32),
+                        blurRadius: 16,
+                        offset: const Offset(0, 8)),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.add_rounded,
+                        color: Colors.white, size: 26),
+                    const SizedBox(width: 8),
+                    Text(
+                      'plan_guest_add'.tr,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 17),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+
   Widget _budgetCard(PlanSummary s) {
     final budget = s.budgetVnd;
     final ratio = s.budgetUsedRatio;
     final over = s.overBudget;
-    return GestureDetector(
-      onTap: () => showBudgetDialog(c),
+    return AppTouchable(borderRadius: BorderRadius.circular(24), 
+      onTap: () {
+        Analytics.buttonTap('plan', 'budget_card');
+        showBudgetDialog(c);
+      },
       child: Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
@@ -324,7 +505,8 @@ class _PlanScreenState extends State<PlanScreen> {
                     ),
                   ),
                 ),
-                const Icon(Icons.edit_outlined, color: Colors.white70, size: 18),
+                const Icon(Icons.edit_outlined,
+                    color: Colors.white70, size: 18),
               ],
             ),
             const SizedBox(height: 4),
@@ -363,17 +545,22 @@ class _PlanScreenState extends State<PlanScreen> {
               ),
               const SizedBox(height: 6),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
                   over
-                      ? 'plan_over'.trParams({'args1': Money.format(-(s.budgetLeftVnd ?? 0))})
-                      : 'plan_left'.trParams({'args1': Money.format(s.budgetLeftVnd ?? 0)}),
+                      ? 'plan_over'.trParams(
+                          {'args1': Money.format(-(s.budgetLeftVnd ?? 0))})
+                      : 'plan_left'.trParams(
+                          {'args1': Money.format(s.budgetLeftVnd ?? 0)}),
                   style: TextStyle(
-                    color: over ? const Color(0xFFFFD0D6) : const Color(0xFFB8FFD9),
+                    color: over
+                        ? const Color(0xFFFFD0D6)
+                        : const Color(0xFFB8FFD9),
                     fontWeight: FontWeight.w700,
                     fontSize: 12.5,
                   ),
@@ -398,7 +585,9 @@ class _PlanScreenState extends State<PlanScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionTitle(title: 'plan_by_category'.tr, icon: Icons.pie_chart_outline_rounded),
+          SectionTitle(
+              title: 'plan_by_category'.tr,
+              icon: Icons.pie_chart_outline_rounded),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -421,7 +610,8 @@ class _PlanScreenState extends State<PlanScreen> {
                               width: 10,
                               height: 10,
                               decoration: BoxDecoration(
-                                color: AppColors.chart[i % AppColors.chart.length],
+                                color:
+                                    AppColors.chart[i % AppColors.chart.length],
                                 shape: BoxShape.circle,
                               ),
                             ),
@@ -457,13 +647,14 @@ class _PlanScreenState extends State<PlanScreen> {
   Widget _categoryCard(PlanCategory cat, List<PlanItem> list) {
     final planned = list.fold<int>(0, (a, i) => a + i.plannedVnd);
     final paid = list.fold<int>(0, (a, i) => a + i.paidVnd);
-    final ratio = planned > 0 ? (paid / planned).clamp(0.0, 1.0).toDouble() : 0.0;
+    final ratio =
+        planned > 0 ? (paid / planned).clamp(0.0, 1.0).toDouble() : 0.0;
     final open = !_collapsed.contains(cat.key);
     return SoftCard(
       padding: EdgeInsets.zero,
       child: Column(
         children: [
-          InkWell(
+          AppTouchable(pressedScale: 1, 
             borderRadius: BorderRadius.circular(20),
             onTap: () => setState(() {
               open ? _collapsed.add(cat.key) : _collapsed.remove(cat.key);
@@ -482,7 +673,8 @@ class _PlanScreenState extends State<PlanScreen> {
                           color: AppColors.chip,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Text(cat.emoji, style: const TextStyle(fontSize: 21)),
+                        child: Text(cat.emoji,
+                            style: const TextStyle(fontSize: 21)),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -552,15 +744,20 @@ class _PlanScreenState extends State<PlanScreen> {
           if (open) ...[
             Divider(height: 1, color: AppColors.border.withValues(alpha: 0.7)),
             for (final i in list) _itemRow(i),
-            InkWell(
-              onTap: () => showPlanItemSheet(c, category: cat.key),
-              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(20)),
+            AppTouchable(pressedScale: 1, 
+              onTap: () {
+                Analytics.buttonTap('plan', 'add_item_in_category');
+                showPlanItemSheet(c, category: cat.key);
+              },
+              borderRadius:
+                  const BorderRadius.vertical(bottom: Radius.circular(20)),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 11),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.add_rounded, size: 18, color: AppColors.primary),
+                    const Icon(Icons.add_rounded,
+                        size: 18, color: AppColors.primary),
                     const SizedBox(width: 4),
                     Text(
                       'plan_item_add_here'.tr,
@@ -583,10 +780,14 @@ class _PlanScreenState extends State<PlanScreen> {
   Widget _itemRow(PlanItem i) {
     final sub = <String>[
       if ((i.vendor ?? '').isNotEmpty) i.vendor!,
-      if ((i.dueDate ?? '').isNotEmpty) '${'plan_due_short'.tr} ${DateFmt.display(i.dueDate!)}',
+      if ((i.dueDate ?? '').isNotEmpty)
+        '${'plan_due_short'.tr} ${DateFmt.display(i.dueDate!)}',
     ].join(' · ');
-    return InkWell(
-      onTap: () => showPlanItemSheet(c, item: i),
+    return AppTouchable(pressedScale: 1, borderRadius: BorderRadius.zero, 
+      onTap: () {
+        Analytics.buttonTap('plan', 'item_row');
+        showPlanItemSheet(c, item: i);
+      },
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
         child: Row(
@@ -619,10 +820,14 @@ class _PlanScreenState extends State<PlanScreen> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  i.plannedVnd > 0 ? Money.format(i.plannedVnd) : 'plan_unpriced'.tr,
+                  i.plannedVnd > 0
+                      ? Money.format(i.plannedVnd)
+                      : 'plan_unpriced'.tr,
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
-                    color: i.plannedVnd > 0 ? AppColors.text : AppColors.textSecondary,
+                    color: i.plannedVnd > 0
+                        ? AppColors.text
+                        : AppColors.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -643,6 +848,7 @@ class _PlanScreenState extends State<PlanScreen> {
     final filtered = c.guestSide.value != null ||
         c.guestStatus.value != null ||
         c.guestQuery.value.isNotEmpty;
+    if (list.isEmpty && !filtered) return _guestEmpty();
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
       children: [
@@ -656,7 +862,8 @@ class _PlanScreenState extends State<PlanScreen> {
           },
           decoration: InputDecoration(
             hintText: 'guest_search_hint'.tr,
-            prefixIcon: Icon(Icons.search_rounded, color: AppColors.textSecondary),
+            prefixIcon:
+                Icon(Icons.search_rounded, color: AppColors.textSecondary),
             suffixIcon: _search.text.isEmpty
                 ? null
                 : IconButton(
@@ -683,7 +890,8 @@ class _PlanScreenState extends State<PlanScreen> {
                 _chip(
                   '${InviteStatus.labelKey(st).tr} (${s.byStatus[st] ?? 0})',
                   c.guestStatus.value == st,
-                  () => c.guestStatus.value = c.guestStatus.value == st ? null : st,
+                  () => c.guestStatus.value =
+                      c.guestStatus.value == st ? null : st,
                 ),
             ],
           ),
@@ -696,11 +904,16 @@ class _PlanScreenState extends State<PlanScreen> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    _chip('filter_all'.tr, c.guestSide.value == null, () => c.guestSide.value = null,
+                    _chip('filter_all'.tr, c.guestSide.value == null,
+                        () => c.guestSide.value = null,
                         icon: Icons.groups_outlined),
-                    _chip(GiftSide.labelKey(GiftSide.mine).tr, c.guestSide.value == GiftSide.mine,
+                    _chip(
+                        GiftSide.labelKey(GiftSide.mine).tr,
+                        c.guestSide.value == GiftSide.mine,
                         () => c.guestSide.value = GiftSide.mine),
-                    _chip(GiftSide.labelKey(GiftSide.parents).tr, c.guestSide.value == GiftSide.parents,
+                    _chip(
+                        GiftSide.labelKey(GiftSide.parents).tr,
+                        c.guestSide.value == GiftSide.parents,
                         () => c.guestSide.value = GiftSide.parents),
                   ],
                 ),
@@ -708,8 +921,12 @@ class _PlanScreenState extends State<PlanScreen> {
             ),
             IconButton(
               tooltip: 'plan_menu_bulk'.tr,
-              icon: const Icon(Icons.playlist_add_rounded, color: AppColors.primary),
-              onPressed: () => showPlanBulkGuestSheet(c),
+              icon: const Icon(Icons.playlist_add_rounded,
+                  color: AppColors.primary),
+              onPressed: () {
+                Analytics.buttonTap('plan', 'bulk_guests');
+                showPlanBulkGuestSheet(c);
+              },
             ),
           ],
         ),
@@ -734,62 +951,74 @@ class _PlanScreenState extends State<PlanScreen> {
   }
 
   Widget _guestSummary(PlanSummary s) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-    decoration: BoxDecoration(
-      gradient: const LinearGradient(colors: [Color(0xFFEFE4FF), Color(0xFFE2D2FC)]),
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Row(
-      children: [
-        _gs('${s.guestCount}', 'plan_gs_guests'.tr),
-        _gdiv(),
-        _gs('${s.headcountExpected}', 'plan_gs_people'.tr),
-        _gdiv(),
-        _gs('${s.byStatus[InviteStatus.confirmed] ?? 0}', 'plan_gs_confirmed'.tr),
-        _gdiv(),
-        _gs('${s.byStatus[InviteStatus.planned] ?? 0}', 'plan_gs_todo'.tr),
-      ],
-    ),
-  );
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: BoxDecoration(
+          gradient: AppColors.summaryGradient,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          children: [
+            _gs('${s.guestCount}', 'plan_gs_guests'.tr),
+            _gdiv(),
+            _gs('${s.headcountExpected}', 'plan_gs_people'.tr),
+            _gdiv(),
+            _gs('${s.byStatus[InviteStatus.confirmed] ?? 0}',
+                'plan_gs_confirmed'.tr),
+            _gdiv(),
+            _gs('${s.byStatus[InviteStatus.planned] ?? 0}', 'plan_gs_todo'.tr),
+          ],
+        ),
+      );
 
   Widget _gs(String v, String l) => Expanded(
-    child: Column(
-      children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(v, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+        child: Column(
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(v,
+                  style: const TextStyle(
+                      fontSize: 22, fontWeight: FontWeight.w800)),
+            ),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(l,
+                  style:
+                      TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+            ),
+          ],
         ),
-        const SizedBox(height: 2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(l, style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
-        ),
-      ],
-    ),
-  );
+      );
 
   Widget _gdiv() => Container(
-    width: 1,
-    height: 32,
-    color: AppColors.primary.withValues(alpha: 0.2),
-  );
+        width: 1,
+        height: 32,
+        color: AppColors.primary.withValues(alpha: 0.2),
+      );
 
-  Widget _chip(String label, bool selected, VoidCallback onTap, {IconData? icon}) =>
+  Widget _chip(String label, bool selected, VoidCallback onTap,
+          {IconData? icon}) =>
       Padding(
         padding: const EdgeInsets.only(right: 8),
-        child: GestureDetector(
-          onTap: onTap,
+        child: AppTouchable(borderRadius: BorderRadius.circular(20), 
+          onTap: () {
+            Analytics.buttonTap('plan', 'guest_filter');
+            onTap();
+          },
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
             decoration: BoxDecoration(
               color: selected ? AppColors.primary : AppColors.surface,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: selected ? AppColors.primary : AppColors.border),
+              border: Border.all(
+                  color: selected ? AppColors.primary : AppColors.border),
             ),
             child: Row(
               children: [
                 if (icon != null) ...[
-                  Icon(icon, size: 15, color: selected ? Colors.white : AppColors.primary),
+                  Icon(icon,
+                      size: 15,
+                      color: selected ? Colors.white : AppColors.primary),
                   const SizedBox(width: 5),
                 ],
                 Text(
@@ -809,12 +1038,18 @@ class _PlanScreenState extends State<PlanScreen> {
   Widget _guestRow(PlanGuest g) {
     final st = switch (g.inviteStatus) {
       InviteStatus.confirmed => (AppColors.success, AppColors.successBg),
-      InviteStatus.invited => (const Color(0xFF3A6FE0), const Color(0xFFE3EDFF)),
+      InviteStatus.invited => (
+          const Color(0xFF3A6FE0),
+          const Color(0xFFE3EDFF)
+        ),
       InviteStatus.declined => (AppColors.danger, AppColors.dangerBg),
       _ => (AppColors.textSecondary, const Color(0xFFEDEAF5)),
     };
-    return GestureDetector(
-      onTap: () => showPlanGuestSheet(c, guest: g),
+    return AppTouchable(borderRadius: BorderRadius.circular(18), 
+      onTap: () {
+        Analytics.buttonTap('plan', 'guest_row');
+        showPlanGuestSheet(c, guest: g);
+      },
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
         decoration: BoxDecoration(
@@ -834,24 +1069,31 @@ class _PlanScreenState extends State<PlanScreen> {
                     g.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 15),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     [
                       if ((g.relationship ?? '').isNotEmpty) g.relationship!,
                       '${g.partySize} ${'plan_people'.tr}',
-                      if (g.side == GiftSide.parents) GiftSide.labelKey(g.side).tr,
+                      if (g.side == GiftSide.parents)
+                        GiftSide.labelKey(g.side).tr,
                     ].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+                    style: TextStyle(
+                        color: AppColors.textSecondary, fontSize: 12.5),
                   ),
                 ],
               ),
             ),
-            GestureDetector(
-              onTap: () => _statusMenu(g),
+            AppTouchable(
+              onTap: () {
+                Analytics.buttonTap('plan', 'guest_status_menu');
+                _statusMenu(g);
+              },
+              borderRadius: BorderRadius.circular(20),
               child: StatusPill(
                 label: InviteStatus.labelKey(g.inviteStatus).tr,
                 color: st.$1,
@@ -862,7 +1104,10 @@ class _PlanScreenState extends State<PlanScreen> {
               tooltip: 'more'.tr,
               visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.more_vert_rounded, size: 20),
-              onPressed: () => _guestMenu(g),
+              onPressed: () {
+                Analytics.buttonTap('plan', 'guest_menu');
+                _guestMenu(g);
+              },
             ),
           ],
         ),
@@ -882,7 +1127,8 @@ class _PlanScreenState extends State<PlanScreen> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   g.name,
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                  style: const TextStyle(
+                      fontSize: 17, fontWeight: FontWeight.w800),
                 ),
               ),
             ),
@@ -911,18 +1157,22 @@ class _PlanScreenState extends State<PlanScreen> {
           children: [
             const SizedBox(height: 8),
             ListTile(
-              leading: const Icon(Icons.edit_outlined, color: AppColors.primary),
+              leading:
+                  const Icon(Icons.edit_outlined, color: AppColors.primary),
               title: Text('edit'.tr),
               onTap: () => Get.back(result: 'edit'),
             ),
             ListTile(
-              leading: const Icon(Icons.swap_horiz_rounded, color: AppColors.primary),
+              leading: const Icon(Icons.swap_horiz_rounded,
+                  color: AppColors.primary),
               title: Text('plan_change_status'.tr),
               onTap: () => Get.back(result: 'status'),
             ),
             ListTile(
-              leading: Icon(Icons.delete_outline_rounded, color: AppColors.danger),
-              title: Text('delete'.tr, style: TextStyle(color: AppColors.danger)),
+              leading:
+                  Icon(Icons.delete_outline_rounded, color: AppColors.danger),
+              title:
+                  Text('delete'.tr, style: TextStyle(color: AppColors.danger)),
               onTap: () => Get.back(result: 'delete'),
             ),
             const SizedBox(height: 8),

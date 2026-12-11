@@ -1,3 +1,4 @@
+import '../configs/currency_config.dart';
 import 'dart:ui';
 
 import 'package:asc_common/asc_common.dart';
@@ -6,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../configs/pref_const.dart';
 import '../models/data_models/notif_prefs.dart';
+import '../utils/analytics.dart';
 
 /// Cài đặt người dùng (permanent): ngôn ngữ, tuỳ chọn ghi âm, onboarding.
 class SettingsController extends GetxController {
@@ -46,6 +48,14 @@ class SettingsController extends GetxController {
   final RxString themeMode = 'system'.obs;
   final Rx<Locale> locale = const Locale('vi', 'VN').obs;
 
+  /// Tiền tệ mặc định người dùng đã chọn; rỗng = theo ngôn ngữ app (F-17).
+  final RxString defaultCurrencyPref = ''.obs;
+
+  /// Tiền tệ dùng cho sự kiện / lời mời mới: lựa chọn của người dùng, không có thì theo ngôn ngữ.
+  String get defaultCurrency => defaultCurrencyPref.value.isNotEmpty
+      ? CurrencyConfig.normalize(defaultCurrencyPref.value)
+      : CurrencyConfig.forLocale(locale.value);
+
   Future<SettingsController> init() async {
     _p = await SharedPreferences.getInstance();
     displayName.value = _p.getString(PrefConst.displayName) ?? '';
@@ -71,6 +81,11 @@ class SettingsController extends GetxController {
           .toSet(),
     );
     locale.value = AscLocale.getAppLocale();
+    defaultCurrencyPref.value = _p.getString(PrefConst.defaultCurrency) ?? '';
+    // User property lúc khởi động (không chặn luồng).
+    Analytics.userLanguage(locale.value.toLanguageTag());
+    Analytics.userTheme(themeMode.value);
+    Analytics.userSignedIn(isSignedIn);
     return this;
   }
 
@@ -107,10 +122,12 @@ class SettingsController extends GetxController {
     if (email == null) {
       accountEmail.value = '';
       await _p.remove(PrefConst.accountEmail);
+      Analytics.userSignedIn(false);
       return;
     }
     accountEmail.value = email;
     await _p.setString(PrefConst.accountEmail, email);
+    Analytics.userSignedIn(true);
     if (displayName.value.isEmpty && (name ?? '').isNotEmpty) {
       await setDisplayName(name!);
     }
@@ -124,6 +141,7 @@ class SettingsController extends GetxController {
   Future<void> setAutoSilenceCut(bool v) async {
     autoSilenceCut.value = v;
     await _p.setBool(PrefConst.autoSilenceCut, v);
+    Analytics.settingsToggle('auto_silence_cut', v);
   }
 
   /// Số phong bì dự kiến của một sự kiện (thanh tiến độ). Lưu cục bộ trên máy.
@@ -134,17 +152,21 @@ class SettingsController extends GetxController {
       await _p.remove('expected_$eventId');
     } else {
       await _p.setInt('expected_$eventId', n);
+      Analytics.eventExpectedSet();
     }
   }
 
   Future<void> setThemeMode(String m) async {
     themeMode.value = m;
     await _p.setString(PrefConst.themeMode, m);
+    Analytics.settingsThemeSelect(m);
+    Analytics.userTheme(m);
   }
 
   Future<void> setStatusNotification(bool v) async {
     statusNotification.value = v;
     await _p.setBool(PrefConst.statusNotification, v);
+    Analytics.settingsToggle('status_notification', v);
   }
 
   Future<void> setNotifFlag(String key, bool v) async {
@@ -163,14 +185,26 @@ class SettingsController extends GetxController {
         vibrate.value = v;
     }
     await _p.setBool(key, v);
+    final slug = switch (key) {
+      PrefConst.notifEnabled => 'notif_enabled',
+      PrefConst.remindEvent => 'remind_event',
+      PrefConst.remindTask => 'remind_task',
+      PrefConst.remindEnvelope => 'remind_envelope',
+      PrefConst.periodicReport => 'periodic_report',
+      PrefConst.notifVibrate => 'notif_vibrate',
+      _ => null,
+    };
+    if (slug != null) Analytics.settingsToggle(slug, v);
   }
 
   Future<void> setNotifSound(String id) async {
     notifSound.value = id;
     await _p.setString(PrefConst.notifSound, id);
+    Analytics.settingsSelect('notif_sound', id);
   }
 
   Future<void> setQuiet(QuietHours q) async {
+    final wasEnabled = quiet.value.enabled;
     quiet.value = q;
     await _p.setBool(PrefConst.quietOn, q.enabled);
     await _p.setInt(PrefConst.quietStart, q.startMin);
@@ -179,6 +213,11 @@ class SettingsController extends GetxController {
       PrefConst.quietDays,
       (q.days.toList()..sort()).map((e) => '$e').toList(),
     );
+    if (wasEnabled != q.enabled) {
+      Analytics.settingsToggle('quiet_hours', q.enabled);
+    } else if (q.enabled) {
+      Analytics.settingsSelect('quiet_hours', 'edit');
+    }
   }
 
   bool get notifPermissionAsked => _p.getBool(PrefConst.notifAsked) ?? false;
@@ -187,11 +226,25 @@ class SettingsController extends GetxController {
   Future<void> setAutoSave(bool v) async {
     autoSave.value = v;
     await _p.setBool(PrefConst.autoSave, v);
+    Analytics.settingsToggle('auto_save', v);
   }
 
   Future<void> setSilenceMs(int v) async {
     silenceMs.value = v;
     await _p.setInt(PrefConst.silenceMs, v);
+    Analytics.settingsSelect('silence_ms', '$v');
+  }
+
+  /// Đặt tiền tệ mặc định; null = quay về theo ngôn ngữ app.
+  Future<void> setDefaultCurrency(String? code) async {
+    if (code == null) {
+      defaultCurrencyPref.value = '';
+      await _p.remove(PrefConst.defaultCurrency);
+    } else {
+      defaultCurrencyPref.value = CurrencyConfig.normalize(code);
+      await _p.setString(PrefConst.defaultCurrency, defaultCurrencyPref.value);
+    }
+    Analytics.settingsSelect('currency', code ?? 'auto');
   }
 
   Future<void> setLanguage(Locale l) async {

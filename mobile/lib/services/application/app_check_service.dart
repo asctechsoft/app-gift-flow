@@ -54,8 +54,8 @@ class AppCheckService {
     if (!_ready || DateTime.now().isBefore(_retryAfter)) return null;
     try {
       final t = await FirebaseAppCheck.instance.getToken().timeout(
-        const Duration(seconds: 4),
-      );
+            const Duration(seconds: 4),
+          );
       if (t == null || t.isEmpty) {
         _retryAfter = DateTime.now().add(const Duration(minutes: 5));
       }

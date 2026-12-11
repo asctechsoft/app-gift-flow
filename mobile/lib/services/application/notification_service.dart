@@ -97,7 +97,8 @@ class NotificationService extends GetxService {
   static const String _statusChannel = 'giftflow_status';
   static const MethodChannel _soundChannel = MethodChannel('giftflow/sound');
 
-  final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
+  final FlutterLocalNotificationsPlugin _plugin =
+      FlutterLocalNotificationsPlugin();
   bool _ready = false;
   bool get ready => _ready;
 
@@ -122,7 +123,8 @@ class NotificationService extends GetxService {
       final launch = await _plugin.getNotificationAppLaunchDetails();
       if (launch?.didNotificationLaunchApp ?? false) {
         final r = launch!.notificationResponse;
-        _pendingRoute = (r?.actionId?.isNotEmpty ?? false) ? r!.actionId : r?.payload;
+        _pendingRoute =
+            (r?.actionId?.isNotEmpty ?? false) ? r!.actionId : r?.payload;
       }
       _ready = true;
     } catch (e, st) {
@@ -132,7 +134,8 @@ class NotificationService extends GetxService {
   }
 
   void _onResponse(NotificationResponse r) {
-    final route = (r.actionId?.isNotEmpty ?? false) ? r.actionId! : (r.payload ?? '');
+    final route =
+        (r.actionId?.isNotEmpty ?? false) ? r.actionId! : (r.payload ?? '');
     if (route.isEmpty || route == 'dismiss') return;
     final h = onRoute;
     if (h == null) {
@@ -148,6 +151,18 @@ class NotificationService extends GetxService {
     if (r == null) return;
     _pendingRoute = null;
     onRoute?.call(r);
+  }
+
+  /// Quyền thông báo đang được cấp ở hệ thống? (không hiện hộp thoại). Không phải Android / chưa sẵn sàng -> true.
+  Future<bool> hasPermission() async {
+    if (!_ready) return true;
+    try {
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      return await android?.areNotificationsEnabled() ?? true;
+    } catch (_) {
+      return true;
+    }
   }
 
   /// Android 13+ cần xin quyền thông báo. Trả về true nếu được phép.
@@ -183,7 +198,8 @@ class NotificationService extends GetxService {
   }
 
   /// Kênh nhắc theo (âm, rung). Kênh Android bất biến nên mỗi tổ hợp một kênh.
-  AndroidNotificationDetails _reminderDetails(NotifPrefs p, String body, {List<String>? lines, String? title}) {
+  AndroidNotificationDetails _reminderDetails(NotifPrefs p, String body,
+      {List<String>? lines, String? title}) {
     final none = p.sound == NotifSound.none;
     final custom = p.sound != NotifSound.system && !none;
     return AndroidNotificationDetails(
@@ -193,7 +209,8 @@ class NotificationService extends GetxService {
       importance: Importance.high,
       priority: Priority.high,
       playSound: !none,
-      sound: custom ? RawResourceAndroidNotificationSound('snd_${p.sound}') : null,
+      sound:
+          custom ? RawResourceAndroidNotificationSound('snd_${p.sound}') : null,
       enableVibration: p.vibrate,
       icon: 'ic_stat_gift',
       color: const Color(0xFF7837E8),
@@ -202,7 +219,7 @@ class NotificationService extends GetxService {
           : InboxStyleInformation(
               lines,
               contentTitle: title,
-              summaryText: 'GiftFlow AI',
+              summaryText: 'Gift Voice',
             ),
     );
   }
@@ -229,14 +246,15 @@ class NotificationService extends GetxService {
             showWhen: false,
             silent: true,
             channelShowBadge: false,
-            visibility: NotificationVisibility.private, // ẩn tổng tiền/tên khách ở màn hình khoá
+            visibility: NotificationVisibility
+                .private, // ẩn tổng tiền/tên khách ở màn hình khoá
             category: AndroidNotificationCategory.status,
             icon: 'ic_stat_gift',
             color: const Color(0xFF7837E8),
             styleInformation: BigTextStyleInformation(
               s.expanded,
               contentTitle: s.title,
-              summaryText: 'GiftFlow AI',
+              summaryText: 'Gift Voice',
             ),
             actions: <AndroidNotificationAction>[
               AndroidNotificationAction(
@@ -285,14 +303,16 @@ class NotificationService extends GetxService {
     required int count,
     required int totalVnd,
     required int guests,
+    String? currency,
     DateTime? now,
   }) async {
     if (!_ready || !prefs.enabled || count <= 0) return;
     if (prefs.quiet.contains(now ?? DateTime.now())) return;
     try {
-      final body = 'notif_gift_added_body'.trParams({'args1': '$count', 'args2': eventName});
+      final body = 'notif_gift_added_body'
+          .trParams({'args1': '$count', 'args2': eventName});
       final lines = <String>[
-        '${'notif_gift_total'.tr}: ${Money.format(totalVnd)}',
+        '${'notif_gift_total'.tr}: ${Money.format(totalVnd, currency: currency)}',
         '${'kpi_guests'.tr}: $guests',
         '${'notif_gift_event'.tr}: $eventName',
       ];
@@ -308,7 +328,8 @@ class NotificationService extends GetxService {
             importance: Importance.high,
             priority: Priority.high,
             playSound: prefs.sound != NotifSound.none,
-            sound: prefs.sound != NotifSound.system && prefs.sound != NotifSound.none
+            sound: prefs.sound != NotifSound.system &&
+                    prefs.sound != NotifSound.none
                 ? RawResourceAndroidNotificationSound('snd_${prefs.sound}')
                 : null,
             enableVibration: prefs.vibrate,
@@ -317,7 +338,7 @@ class NotificationService extends GetxService {
             styleInformation: InboxStyleInformation(
               lines,
               contentTitle: 'notif_gift_added'.tr,
-              summaryText: 'GiftFlow AI',
+              summaryText: 'Gift Voice',
             ),
             actions: <AndroidNotificationAction>[
               AndroidNotificationAction(
@@ -344,7 +365,8 @@ class NotificationService extends GetxService {
   // ------------------------------------------------------------- nhắc lịch
 
   /// Đặt lại toàn bộ nhắc theo dữ liệu và cài đặt hiện tại.
-  Future<void> scheduleAll(ReminderInput input, NotifPrefs prefs, {DateTime? now}) async {
+  Future<void> scheduleAll(ReminderInput input, NotifPrefs prefs,
+      {DateTime? now}) async {
     if (!_ready) return;
     try {
       for (final p in await _plugin.pendingNotificationRequests()) {
@@ -359,7 +381,8 @@ class NotificationService extends GetxService {
           tz.TZDateTime.from(r.at, tz.local),
           NotificationDetails(android: _reminderDetails(prefs, r.body)),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          matchDateTimeComponents: r.weekly ? DateTimeComponents.dayOfWeekAndTime : null,
+          matchDateTimeComponents:
+              r.weekly ? DateTimeComponents.dayOfWeekAndTime : null,
           payload: r.payload,
         );
       }
@@ -373,7 +396,8 @@ class NotificationService extends GetxService {
       planAll(ReminderInput(invitations: all), const NotifPrefs(), now);
 
   /// Tính mọi lần nhắc (thuần, test được). Mọi mốc giờ đều được lùi ra khỏi khoảng im lặng.
-  static List<ReminderPlan> planAll(ReminderInput input, NotifPrefs prefs, DateTime now) {
+  static List<ReminderPlan> planAll(
+      ReminderInput input, NotifPrefs prefs, DateTime now) {
     if (!prefs.enabled) return const [];
     final out = <ReminderPlan>[];
 
@@ -435,8 +459,9 @@ class NotificationService extends GetxService {
     return res;
   }
 
-  /// Lịch đi mừng: 20:00 tối hôm trước + (2 giờ trước giờ diễn ra | 08:00 nếu không có giờ).
-  static List<ReminderPlan> _invitationPlans(List<Invitation> all, DateTime now) {
+  /// Lịch đi mừng: 20:00 tối hôm trước + (3 giờ trước giờ diễn ra | 08:00 nếu không có giờ).
+  static List<ReminderPlan> _invitationPlans(
+      List<Invitation> all, DateTime now) {
     final out = <ReminderPlan>[];
     for (final i in all) {
       if (!i.isUpcoming) continue;
@@ -444,24 +469,29 @@ class NotificationService extends GetxService {
       if (when == null) continue;
       final base = _reminderBase + (i.id.hashCode & 0x7fffff) * 2;
       final where = (i.location ?? '').trim();
-      final amount = i.plannedVnd > 0 ? ' · ${'notif_planned'.tr} ${Money.format(i.plannedVnd)}' : '';
+      final amount = i.plannedVnd > 0
+          ? ' · ${'notif_planned'.tr} ${Money.format(i.plannedVnd, currency: i.currency)}'
+          : '';
       final timeStr = i.eventTime == null ? '' : ' ${i.eventTime}';
       final detail =
           '${i.personName} · ${DateFmt.display(i.eventDate)}$timeStr${where.isEmpty ? '' : ' · $where'}$amount';
 
       final eve = DateTime(when.year, when.month, when.day - 1, 20);
       if (eve.isAfter(now)) {
-        out.add(ReminderPlan(base, eve, 'notif_remind_tomorrow'.tr, detail, kind: ReminderKind.invitation));
+        out.add(ReminderPlan(base, eve, 'notif_remind_tomorrow'.tr, detail,
+            kind: ReminderKind.invitation));
       }
       final day = i.eventTime == null
           ? DateTime(when.year, when.month, when.day, 8)
-          : when.subtract(const Duration(hours: 2));
+          : when.subtract(const Duration(hours: 3));
       if (day.isAfter(now)) {
         out.add(
           ReminderPlan(
             base + 1,
             day,
-            i.eventTime == null ? 'notif_remind_today'.tr : 'notif_remind_soon'.tr,
+            i.eventTime == null
+                ? 'notif_remind_today'.tr
+                : 'notif_remind_soon'.tr,
             detail,
             kind: ReminderKind.invitation,
           ),

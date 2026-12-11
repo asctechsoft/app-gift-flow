@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../services/application/feedback_service.dart';
+import '../../utils/analytics.dart';
 import '../../utils/toast_utils.dart';
+import '../../values/app_assets.dart';
 import '../../values/app_colors.dart';
 import '../common_components/components.dart';
 
@@ -131,6 +133,7 @@ class _RateBodyState extends State<_RateBody> {
 
   Future<void> _submit() async {
     final ok = await FeedbackService.openStoreReview();
+    Analytics.rateSubmit(_stars, storeOpened: ok);
     Get.back<void>();
     if (!ok) Toast.show('error_no_store_app'.tr);
   }
@@ -139,13 +142,8 @@ class _RateBodyState extends State<_RateBody> {
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Container(
-        width: 76,
-        height: 76,
-        decoration: BoxDecoration(gradient: AppColors.primaryGradient, shape: BoxShape.circle),
-        child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 38),
-      ),
-      const SizedBox(height: 14),
+      Image.asset(AppAssets.rateStar, width: 112, height: 112, fit: BoxFit.contain),
+      const SizedBox(height: 8),
       Text(
         'rate_title'.tr,
         textAlign: TextAlign.center,
@@ -160,8 +158,35 @@ class _RateBodyState extends State<_RateBody> {
       const SizedBox(height: 18),
       RateStars(onChanged: (v) => setState(() => _stars = v)),
       const SizedBox(height: 20),
-      PrimaryButton(label: 'rate_cta'.tr, onPressed: _stars == 0 ? null : _submit),
-      TextButton(onPressed: Get.back, child: Text('action_later'.tr)),
+      // Hai nút dài, căn giữa theo bề ngang.
+      SizedBox(
+        width: double.infinity,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: PrimaryButton(label: 'rate_cta'.tr, onPressed: _stars == 0 ? null : _submit),
+        ),
+      ),
+      const SizedBox(height: 10),
+      SizedBox(
+        width: double.infinity,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: OutlinedButton(
+            onPressed: () {
+              Analytics.rateDismiss();
+              Get.back();
+            },
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+              foregroundColor: AppColors.textSecondary,
+              side: BorderSide(color: AppColors.border),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+            child: Text('action_later'.tr),
+          ),
+        ),
+      ),
     ],
   );
 }
@@ -171,6 +196,8 @@ class _RateDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Dialog(
+    // Cách mép trái/phải màn hình 24px.
+    insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
     backgroundColor: AppColors.surface,
     child: const Padding(

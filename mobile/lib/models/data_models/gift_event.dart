@@ -1,3 +1,5 @@
+import '../../configs/currency_config.dart';
+
 enum EventPhase { ongoing, upcoming, ended }
 
 /// Sự kiện (đám cưới, lễ ăn hỏi...). Tiền mừng luôn thuộc đúng 1 sự kiện.
@@ -10,6 +12,7 @@ class GiftEvent {
     this.location,
     this.status = 'active',
     this.budgetVnd,
+    this.currency = 'VND',
     DateTime? createdAt,
     DateTime? updatedAt,
     this.deletedAt,
@@ -32,6 +35,9 @@ class GiftEvent {
 
   /// Tổng ngân sách dự kiến của kế hoạch (VND); null = chưa đặt.
   final int? budgetVnd;
+
+  /// Tiền tệ của sự kiện (ISO 4217); mọi số tiền `*Vnd` của sự kiện tính theo tiền này (F-17).
+  final String currency;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -60,6 +66,7 @@ class GiftEvent {
     String? location,
     String? status,
     Object? budgetVnd = _keepBudget,
+    String? currency,
     DateTime? updatedAt,
     DateTime? deletedAt,
     bool? synced,
@@ -74,6 +81,7 @@ class GiftEvent {
         budgetVnd: identical(budgetVnd, _keepBudget)
             ? this.budgetVnd
             : budgetVnd as int?,
+        currency: currency ?? this.currency,
         createdAt: createdAt,
         updatedAt: updatedAt ?? DateTime.now(),
         deletedAt: deletedAt ?? this.deletedAt,
@@ -88,6 +96,7 @@ class GiftEvent {
         'location': location,
         'status': status,
         'budget_vnd': budgetVnd,
+        'currency': currency,
         'created_at': createdAt.millisecondsSinceEpoch,
         'updated_at': updatedAt.millisecondsSinceEpoch,
         'deleted_at': deletedAt?.millisecondsSinceEpoch,
@@ -102,6 +111,7 @@ class GiftEvent {
         location: m['location'] as String?,
         status: (m['status'] as String?) ?? 'active',
         budgetVnd: m['budget_vnd'] as int?,
+        currency: CurrencyConfig.normalize(m['currency'] as String?),
         createdAt: DateTime.fromMillisecondsSinceEpoch(m['created_at'] as int),
         updatedAt: DateTime.fromMillisecondsSinceEpoch(m['updated_at'] as int),
         deletedAt: m['deleted_at'] == null
@@ -118,6 +128,7 @@ class GiftEvent {
         'location': location,
         'status': status,
         'budget_vnd': budgetVnd,
+        'currency': currency,
         'updated_at': updatedAt.toUtc().toIso8601String(),
       };
 }

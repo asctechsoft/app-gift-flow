@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 export class GuestAuthDto {
   @ApiProperty({ description: 'UUID ngẫu nhiên do app sinh một lần và lưu trên máy' })
@@ -33,4 +33,10 @@ export class GoogleLoginDto extends GoogleAuthDto {
   @IsOptional()
   @IsBoolean()
   merge?: boolean;
+}
+
+export class SetPlanDto {
+  @ApiProperty({ enum: ['free', 'basic', 'pro'] })
+  @IsIn(['free', 'basic', 'pro'])
+  plan: string;
 }

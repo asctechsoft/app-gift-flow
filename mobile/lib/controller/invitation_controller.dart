@@ -1,16 +1,20 @@
+import '../configs/currency_config.dart';
+import 'settings_controller.dart';
 import 'package:get/get.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/data_models/invitation.dart';
 import '../repository/invitation_repository.dart';
 import '../services/application/sync_service.dart';
+import '../utils/analytics.dart';
 
 /// Lịch đi mừng: danh sách lời mời + phân tích + nhắc lịch.
 class InvitationController extends GetxController {
-  InvitationController(this._repo, this._sync);
+  InvitationController(this._repo, this._sync) : _settings = Get.find<SettingsController>();
 
   final InvitationRepository _repo;
   final SyncService _sync;
+  final SettingsController _settings;
   static const _uuid = Uuid();
 
   final RxList<Invitation> all = <Invitation>[].obs;
@@ -27,6 +31,8 @@ class InvitationController extends GetxController {
   void onInit() {
     super.onInit();
     ever(_sync.dataVersion, (_) => load());
+    ever(_settings.defaultCurrencyPref, (_) => load());
+    ever(_settings.locale, (_) => load());
     load();
   }
 
@@ -44,7 +50,7 @@ class InvitationController extends GetxController {
   Future<void> load() async {
     final list = await _repo.all();
     all.assignAll(list);
-    stats.value = InvitationStats.compute(list, DateTime.now());
+    stats.value = InvitationStats.compute(list, DateTime.now(), currency: _settings.defaultCurrency);
     loaded.value = true;
     // Nhắc được SurfaceUpdater đặt lại khi stats đổi.
   }
@@ -57,6 +63,7 @@ class InvitationController extends GetxController {
     String? eventTime,
     String? location,
     int plannedVnd = 0,
+    String? currency,
     String? note,
   }) => Invitation(
     id: _uuid.v4(),
@@ -67,10 +74,12 @@ class InvitationController extends GetxController {
     eventTime: eventTime,
     location: _clean(location),
     plannedVnd: plannedVnd,
+    currency: CurrencyConfig.normalize(currency ?? _settings.defaultCurrency),
     note: _clean(note),
   );
 
-  Future<void> save(Invitation i) async {
+  Future<void> save(Invitation i, {String? statusEvent}) async {
+    final isNew = !all.any((x) => x.id == i.id);
     await _repo.save(
       i.copyWith(
         personName: i.personName.trim(),
@@ -81,12 +90,18 @@ class InvitationController extends GetxController {
     );
     _sync.schedule();
     await load();
+    if (statusEvent != null) {
+      Analytics.inviteStatus(statusEvent);
+    } else {
+      Analytics.inviteSave(isNew: isNew);
+    }
   }
 
   Future<void> delete(String id) async {
     await _repo.delete(id);
     _sync.schedule();
     await load();
+    Analytics.inviteDelete();
   }
 
   Future<void> undoDelete(String id) async {
@@ -98,13 +113,14 @@ class InvitationController extends GetxController {
   /// Đánh dấu đã đi + số tiền đã mừng thực tế.
   Future<void> markAttended(Invitation i, int givenVnd) => save(
     i.copyWith(status: InviteState.attended, givenVnd: givenVnd),
+    statusEvent: 'attended',
   );
 
   Future<void> markSkipped(Invitation i) =>
-      save(i.copyWith(status: InviteState.skipped));
+      save(i.copyWith(status: InviteState.skipped), statusEvent: 'skipped');
 
   Future<void> reopen(Invitation i) =>
-      save(i.copyWith(status: InviteState.upcoming));
+      save(i.copyWith(status: InviteState.upcoming), statusEvent: 'reopen');
 
   static String? _clean(String? s) {
     final t = (s ?? '').trim();

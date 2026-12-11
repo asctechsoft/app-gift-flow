@@ -20,8 +20,10 @@ class ThemeService {
 
   /// Đặt [AppColors.dark] theo [mode]. Trả về true nếu bảng màu đổi.
   static bool apply(String mode) {
-    final sys = PlatformDispatcher.instance.platformBrightness == Brightness.dark;
-    final dark = mode == ThemeModeKey.dark || (mode == ThemeModeKey.system && sys);
+    final sys =
+        PlatformDispatcher.instance.platformBrightness == Brightness.dark;
+    final dark =
+        mode == ThemeModeKey.dark || (mode == ThemeModeKey.system && sys);
     final changed = AppColors.dark != dark;
     AppColors.dark = dark;
     SystemChrome.setSystemUIOverlayStyle(

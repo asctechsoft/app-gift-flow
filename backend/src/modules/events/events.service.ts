@@ -1,3 +1,4 @@
+import { normalizeCurrency } from '../../common/currency';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
@@ -15,6 +16,7 @@ export const eventToApi = (e: GiftEvent) => ({
   location: e.location,
   status: e.status,
   budget_vnd: e.budgetVnd,
+  currency: e.currency,
   created_at: e.createdAt.toISOString(),
   updated_at: e.updatedAt.toISOString(),
   deleted_at: e.deletedAt ? e.deletedAt.toISOString() : null,
@@ -64,6 +66,7 @@ export class EventsService {
         location: dto.location?.trim() || null,
         status: dto.status ?? 'active',
         budgetVnd: dto.budget_vnd ?? null,
+        currency: normalizeCurrency(dto.currency),
         createdAt: now,
         updatedAt: now,
         deletedAt: null,
@@ -88,6 +91,7 @@ export class EventsService {
       location: dto.location?.trim() || null,
       status: dto.status ?? existing.status,
       budgetVnd: dto.budget_vnd !== undefined ? dto.budget_vnd : existing.budgetVnd,
+      currency: dto.currency ? normalizeCurrency(dto.currency) : existing.currency,
       updatedAt: incoming,
       deletedAt: null, // upsert = event đang sống (client đã hoàn tác xoá)
     });
@@ -105,6 +109,7 @@ export class EventsService {
     if (dto.location !== undefined) e.location = dto.location?.trim() || null;
     if (dto.status !== undefined) e.status = dto.status;
     if (dto.budget_vnd !== undefined) e.budgetVnd = dto.budget_vnd;
+    if (dto.currency !== undefined) e.currency = normalizeCurrency(dto.currency);
     e.updatedAt = new Date();
     const saved = await this.repo.save(e);
     await this.audit.record(ownerId, 'event', id, 'update', before, { status: saved.status });

@@ -7,6 +7,7 @@ import { buildDataSourceOptions } from './database/database.config';
 import { AuditModule } from './modules/audit/audit.module';
 import { AppCheckModule } from './modules/app-check/app-check.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { BillingModule } from './modules/billing/billing.module';
 import { EventsModule } from './modules/events/events.module';
 import { ExportModule } from './modules/export/export.module';
 import { GiftsModule } from './modules/gifts/gifts.module';
@@ -44,6 +45,7 @@ export class AppModule {
         AppCheckModule,
         QuotasModule,
         AuthModule,
+        BillingModule,
         EventsModule,
         GiftsModule,
         VoiceModule,

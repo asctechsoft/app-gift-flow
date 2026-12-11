@@ -58,11 +58,12 @@ void main() {
 
     // --- mở bằng DatabaseHelper (schema mới v4) -> chạy onUpgrade
     final db = await DatabaseHelper.instance.db;
-    expect(await db.getVersion(), 4);
+    expect(await db.getVersion(), 5);
     final ev = await db.query('events');
     expect(ev.single['name'], 'Đám cưới cũ');
     expect(ev.single.containsKey('budget_vnd'), isTrue);
     expect(ev.single['budget_vnd'], isNull);
+    expect(ev.single['currency'], 'VND'); // F-17: dữ liệu cũ mặc định VND
     final g = await db.query('gifts');
     expect(g.single['guest_name'], 'Anh Long');
     expect(g.single['amount_vnd'], 2000000);
@@ -88,7 +89,9 @@ void main() {
       'created_at': DateTime.now().toIso8601String(),
       'updated_at': DateTime.now().toIso8601String(),
     });
-    expect((await db.query('invitations')).single['person_name'], 'Minh Anh');
+    final inv = (await db.query('invitations')).single;
+    expect(inv['person_name'], 'Minh Anh');
+    expect(inv['currency'], 'VND'); // F-17: cột mới mặc định VND
     // lưu ngân sách vào cột mới
     await db.update('events', {'budget_vnd': 300000000}, where: 'id = ?', whereArgs: ['e1']);
     expect((await db.query('events')).single['budget_vnd'], 300000000);

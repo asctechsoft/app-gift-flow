@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 
 import '../../controller/event_controller.dart';
 import '../../models/data_models/gift_event.dart';
+import '../../utils/analytics.dart';
 import '../../utils/toast_utils.dart';
 import '../../values/app_colors.dart';
 import '../../values/route_name.dart';
@@ -51,6 +52,7 @@ Future<bool> showEventMenu(
     ),
     backgroundColor: AppColors.surface,
   );
+  if (choice != null) Analytics.buttonTap('event_menu', choice);
   switch (choice) {
     case 'detail':
       Get.toNamed(RouteName.eventDetail, arguments: {'id': e.id});

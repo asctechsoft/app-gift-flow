@@ -1,3 +1,4 @@
+import { SUPPORTED_CURRENCIES } from '../../common/currency';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsIn,
@@ -46,6 +47,11 @@ export class CreateEventDto {
   @Min(0)
   @Max(2_000_000_000)
   budget_vnd?: number | null;
+
+  @ApiPropertyOptional({ enum: SUPPORTED_CURRENCIES, description: 'Tiền tệ ISO 4217 của sự kiện; mặc định VND' })
+  @IsOptional()
+  @IsIn(SUPPORTED_CURRENCIES)
+  currency?: string;
 }
 
 /** PUT /v1/events/:id (upsert idempotent cho đồng bộ local-first). */
@@ -63,4 +69,5 @@ export class PatchEventDto {
   @IsOptional() @IsString() @MaxLength(300) location?: string | null;
   @IsOptional() @IsIn(EVENT_STATUSES) status?: string;
   @IsOptional() @IsInt() @Min(0) @Max(2_000_000_000) budget_vnd?: number | null;
+  @IsOptional() @IsIn(SUPPORTED_CURRENCIES) currency?: string;
 }

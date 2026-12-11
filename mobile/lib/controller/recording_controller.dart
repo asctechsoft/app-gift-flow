@@ -1,3 +1,4 @@
+import '../services/application/plan_service.dart';
 import 'dart:async';
 
 import 'package:asc_common/asc_common.dart';
@@ -9,7 +10,7 @@ import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:uuid/uuid.dart';
 
-import '../configs/app_config.dart';
+import '../configs/currency_config.dart';
 import '../models/data_models/gift_event.dart';
 import '../models/data_models/gift_record.dart';
 import '../models/data_models/parsed_gift.dart';
@@ -18,6 +19,7 @@ import '../repository/gift_repository.dart';
 import '../services/application/api_client.dart';
 import '../services/application/notification_service.dart';
 import '../services/application/speech_logic.dart';
+import '../utils/analytics.dart';
 import 'event_controller.dart';
 import 'gift_controller.dart';
 import 'settings_controller.dart';
@@ -126,21 +128,32 @@ class RecordingController extends GetxController with WidgetsBindingObserver {
     _sessionOpen = true;
     banner.value = null;
     state.value = RecState.starting;
-    final status = await Permission.microphone.request();
+    Analytics.recordStart();
+    // Đã cấp rồi thì KHÔNG gọi request() nữa (tránh hộp thoại quyền lặp mỗi lần vào màn).
+    // Từ chối vĩnh viễn thì vào thẳng màn hướng dẫn mở Cài đặt, không hiện hộp thoại vô ích.
+    var status = await Permission.microphone.status;
+    if (!status.isGranted && !status.isPermanentlyDenied) {
+      status = await Permission.microphone.request();
+    }
     if (!_sessionOpen) return; // người dùng đã rời màn hình trong lúc hỏi quyền
     if (!status.isGranted) {
       state.value = RecState.denied; // X04
+      Analytics.recordResult('permission_denied', 0);
       return;
     }
     if (!await _initSpeech()) {
       if (_sessionOpen) state.value = RecState.error;
+      Analytics.recordResult('error', 0);
       return;
     }
     _policy.userStartedTurn();
     await _beginTurn();
   }
 
-  Future<void> openAppSettingsForMic() => openAppSettings();
+  Future<void> openAppSettingsForMic() {
+    Analytics.recordOpenSettings();
+    return openAppSettings();
+  }
 
   Future<bool> _initSpeech() async {
     if (_speechReady) return true;
@@ -155,9 +168,15 @@ class RecordingController extends GetxController with WidgetsBindingObserver {
         return false;
       }
       final locales = await _speech.locales();
-      final id = pickVietnameseLocale(locales.map((l) => l.localeId));
+      // F-17: nghe theo ngôn ngữ app; máy thiếu gói thì thử en_US; không có cả hai thì báo lỗi.
+      final app = AscLocale.getAppLocale();
+      final id = pickSpeechLocaleWithFallback(
+        locales.map((l) => l.localeId),
+        app.languageCode,
+        app.countryCode ?? (app.scriptCode == 'Hant' ? 'TW' : null),
+      );
       if (id == null) {
-        banner.value = 'rec_err_no_vi'.tr;
+        banner.value = 'rec_err_no_lang'.tr;
         sttInfo.value = '';
         return false;
       }
@@ -380,6 +399,7 @@ class RecordingController extends GetxController with WidgetsBindingObserver {
 
   /// Rời màn hình: tắt mic ngay, không chờ gì.
   void abort() {
+    final wasOpen = _sessionOpen;
     _sessionOpen = false;
     _turnOpen = false;
     _ticker?.cancel();
@@ -392,6 +412,7 @@ class RecordingController extends GetxController with WidgetsBindingObserver {
     level.value = 0;
     speaking.value = false;
     if (state.value != RecState.denied) state.value = RecState.idle;
+    if (wasOpen) Analytics.recordResult('aborted', items.length);
   }
 
   /// Kết thúc phiên: gửi nốt câu đang nói, chờ các lượt đang xử lý rồi trả về.
@@ -421,6 +442,8 @@ class RecordingController extends GetxController with WidgetsBindingObserver {
     // Chờ AI xử lý nốt (tối đa 40s) để màn kết quả có số liệu đầy đủ.
     await _queue.timeout(const Duration(seconds: 40), onTimeout: () {});
     state.value = RecState.idle;
+    final saved = items.where((x) => x.status != GiftStatus.failed && x.status != GiftStatus.processing).length;
+    Analytics.recordResult(saved > 0 ? 'saved' : 'empty', saved);
     await _notifyAdded();
   }
 
@@ -435,6 +458,7 @@ class RecordingController extends GetxController with WidgetsBindingObserver {
         count: done.length,
         totalVnd: done.fold<int>(0, (a, b) => a + b.amountVnd),
         guests: done.length,
+        currency: _event?.currency,
       );
     } catch (e) {
       _log.warning('notify added failed: $e');
@@ -447,6 +471,7 @@ class RecordingController extends GetxController with WidgetsBindingObserver {
   Future<void> _submitText(String text) async {
     final ev = _event;
     if (ev == null) return;
+    if (!await _gifts.ensureCapacity()) return;
     final g = GiftRecord(
       id: _uuid.v4(), // = request_id (idempotent) = id bản ghi
       eventId: ev.id,
@@ -470,6 +495,9 @@ class RecordingController extends GetxController with WidgetsBindingObserver {
         .whenComplete(() => _inFlight--);
   }
 
+  /// Ngôn ngữ đang nghe gửi cho backend (BCP-47): theo locale STT đã chọn, vd `ko_KR` -> `ko-KR`.
+  String _speechLanguageTag() => _locale.replaceAll('_', '-');
+
   Future<void> _process(String id) async {
     final idx = items.indexWhere((x) => x.id == id);
     if (idx < 0) return;
@@ -487,6 +515,7 @@ class RecordingController extends GetxController with WidgetsBindingObserver {
         eventId: g.eventId,
         requestId: id,
         text: text,
+        locale: _speechLanguageTag(),
       );
       banner.value = null;
     } on NetworkException {
@@ -494,7 +523,10 @@ class RecordingController extends GetxController with WidgetsBindingObserver {
       banner.value = 'err_network'.tr;
       return;
     } on ApiException catch (e) {
-      if (e.isQuota) {
+      if (PlanService.handleApiError(e)) {
+        await _fail(g, 'plan_trial_expired'.tr);
+      } else if (e.isQuota) {
+        Analytics.quotaReached('ai_voice');
         banner.value = 'err_quota'.tr;
         await _fail(g, 'err_quota'.tr);
       } else {
@@ -519,9 +551,10 @@ class RecordingController extends GetxController with WidgetsBindingObserver {
     final decision = decideSave(
       p,
       autoSaveEnabled: _settings.autoSave.value,
-      maxAmountVnd: AppConfig.maxAmountVnd,
+      maxAmountVnd: CurrencyConfig.maxAmount(_event?.currency),
     );
     final warnings = [...p.warnings];
+    if (p.fx != null) warnings.add(p.fx!.warning); // F-17b: giữ số gốc + tỷ giá để duyệt/đối soát
     if (p.possibleDuplicate && !warnings.contains('possible_duplicate')) {
       warnings.add('possible_duplicate');
     }
@@ -539,6 +572,7 @@ class RecordingController extends GetxController with WidgetsBindingObserver {
     await _repo.save(updated);
     _replace(updated);
     await _gifts.reload();
+    Analytics.giftAdd('voice');
   }
 
   Future<void> _fail(GiftRecord g, String msg) async {
@@ -560,6 +594,7 @@ class RecordingController extends GetxController with WidgetsBindingObserver {
   /// Thử lại với CÙNG request_id -> backend không gọi AI/tạo bản ghi lần 2.
   Future<void> retry(GiftRecord g) async {
     if (!canRetry(g)) return;
+    Analytics.recordRetry();
     final p = g.copyWith(status: GiftStatus.processing, errorMessage: null);
     await _repo.save(p, enqueue: false);
     _replace(p);

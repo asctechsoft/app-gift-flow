@@ -1,3 +1,4 @@
+import '../../configs/currency_config.dart';
 import 'dart:async';
 
 import 'package:asc_common/asc_common.dart';
@@ -15,6 +16,7 @@ import '../../repository/gift_repository.dart';
 import '../../repository/invitation_repository.dart';
 import '../../repository/outbox_repository.dart';
 import '../../repository/plan_repository.dart';
+import '../../utils/analytics.dart';
 import 'api_client.dart';
 
 /// Đồng bộ local-first: mọi thay đổi đã ghi SQLite + outbox; service này đẩy
@@ -210,7 +212,8 @@ class SyncService extends GetxService {
 
   /// Khôi phục từ server (không nhân đôi: upsert theo id, mới hơn thắng).
   /// Trả số bản ghi đã nhận.
-  Future<int> restoreFromServer() async {
+  /// [userInitiated] = false khi gọi tự động sau đăng nhập (không tính là người dùng bấm "Khôi phục").
+  Future<int> restoreFromServer({bool userInitiated = true}) async {
     await _api.ensureAuth();
     var count = 0;
     final events = await _api.listEvents();
@@ -242,6 +245,7 @@ class SyncService extends GetxService {
       count++;
     }
     dataVersion.value++;
+    if (userInitiated) Analytics.backupRestoreTap();
     return count;
   }
 
@@ -253,6 +257,7 @@ class SyncService extends GetxService {
         location: j['location'] as String?,
         status: (j['status'] as String?) ?? 'active',
         budgetVnd: (j['budget_vnd'] as num?)?.toInt(),
+        currency: CurrencyConfig.normalize(j['currency'] as String?),
         createdAt: DateTime.parse(j['created_at'] as String).toLocal(),
         updatedAt: DateTime.parse(j['updated_at'] as String).toLocal(),
         deletedAt: j['deleted_at'] == null

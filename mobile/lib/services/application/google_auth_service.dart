@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../configs/pref_const.dart';
 import '../../controller/settings_controller.dart';
+import '../../utils/analytics.dart';
 import '../storage/database_helper.dart';
 import 'api_client.dart';
 import 'sync_service.dart';
@@ -61,11 +62,12 @@ class GoogleSyncPreview {
   static GoogleSyncPreview fromApi(
     Map<String, dynamic> j,
     Map<String, int> local,
-  ) => GoogleSyncPreview(
-    email: j['email'] as String?,
-    account: _counts(j['account']),
-    local: local,
-  );
+  ) =>
+      GoogleSyncPreview(
+        email: j['email'] as String?,
+        account: _counts(j['account']),
+        local: local,
+      );
 }
 
 /// Kết quả đăng nhập để hiển thị thông báo.
@@ -132,7 +134,8 @@ class GoogleAuthService extends GetxService {
 
       var merge = true;
       if (accountHasData && localHasData) {
-        final choice = await onChoose(GoogleSyncPreview.fromApi(preview, local));
+        final choice =
+            await onChoose(GoogleSyncPreview.fromApi(preview, local));
         if (choice == SyncChoice.cancel) {
           try {
             await GoogleSignIn.instance.signOut();
@@ -157,12 +160,13 @@ class GoogleAuthService extends GetxService {
       try {
         // Thiết bị mới/cài lại/đăng nhập lại: kéo dữ liệu tài khoản về (upsert theo id,
         // không nhân đôi) rồi đẩy phần còn chờ.
-        restored = await _sync.restoreFromServer();
+        restored = await _sync.restoreFromServer(userInitiated: false);
         await _sync.sync(force: true);
       } catch (e) {
         _log.warning('post-login sync failed: $e');
       }
-      return GoogleSignInOutcome(merged: merge && localHasData, restored: restored);
+      return GoogleSignInOutcome(
+          merged: merge && localHasData, restored: restored);
     } on GoogleSignInException catch (e) {
       _log.warning('google sign-in: ${e.code}');
       throw GoogleAuthException(
@@ -179,5 +183,6 @@ class GoogleAuthService extends GetxService {
     await _settings.setAccount(email: null, name: null);
     final p = await SharedPreferences.getInstance();
     await p.remove(PrefConst.lastSyncAt);
+    Analytics.logout();
   }
 }

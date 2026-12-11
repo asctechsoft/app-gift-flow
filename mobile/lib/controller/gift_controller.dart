@@ -1,3 +1,4 @@
+import '../services/application/plan_service.dart';
 import 'package:get/get.dart';
 import 'package:uuid/uuid.dart';
 
@@ -5,6 +6,7 @@ import '../models/data_models/gift_record.dart';
 import '../models/ui_models/gift_status.dart';
 import '../repository/gift_repository.dart';
 import '../services/application/sync_service.dart';
+import '../utils/analytics.dart';
 import 'event_controller.dart';
 
 /// Danh sách / thống kê của sự kiện đang chọn (permanent).
@@ -101,6 +103,18 @@ class GiftController extends GetxController {
           ? Future.value(const [])
           : _repo.findDuplicates(eventId!, name, amount, excludeId: excludeId);
 
+  /// Còn chỗ thêm phong bì theo gói hiện tại? Hết chỗ -> báo nâng cấp và trả false.
+  Future<bool> ensureCapacity() async {
+    if (PlanService.trialExpired) {
+      PlanService.promptUpgrade('plan_trial_expired');
+      return false;
+    }
+    if (await _repo.countActive() < PlanService.maxGifts) return true;
+    Analytics.quotaReached('envelope');
+    PlanService.promptUpgrade('plan_gift_limit');
+    return false;
+  }
+
   /// Nhập tay (X02): lưu local + enqueue sync. Đã xác nhận ngay (người nhập
   /// tự điền nên không mơ hồ).
   Future<GiftRecord> addManual({
@@ -150,10 +164,34 @@ class GiftController extends GetxController {
     await _repo.save(g);
     _sync.schedule();
     await reload();
+    // Chỉ luồng xác nhận quét phong bì gọi hàm này.
+    Analytics.scanConfirm();
+    Analytics.giftAdd('scan');
     return g;
   }
 
   Future<void> updateGift(
+    GiftRecord g, {
+    required String name,
+    required int amount,
+    String? relationship,
+    String? note,
+    String? side,
+    GiftStatus? status,
+  }) async {
+    await _update(
+      g,
+      name: name,
+      amount: amount,
+      relationship: relationship,
+      note: note,
+      side: side,
+      status: status,
+    );
+    Analytics.giftEdit();
+  }
+
+  Future<void> _update(
     GiftRecord g, {
     required String name,
     required int amount,
@@ -184,26 +222,31 @@ class GiftController extends GetxController {
     String? name,
     int? amount,
     String? relationship,
-  }) =>
-      updateGift(
-        g,
-        name: name ?? g.guestName,
-        amount: amount ?? g.amountVnd,
-        relationship: relationship ?? g.relationship,
-        note: g.note,
-        status: GiftStatus.confirmed,
-      );
+    bool bulk = false,
+  }) async {
+    await _update(
+      g,
+      name: name ?? g.guestName,
+      amount: amount ?? g.amountVnd,
+      relationship: relationship ?? g.relationship,
+      note: g.note,
+      status: GiftStatus.confirmed,
+    );
+    Analytics.giftConfirm(bulk: bulk);
+  }
 
-  Future<void> delete(String id) async {
+  Future<void> delete(String id, {bool bulk = false}) async {
     await _repo.softDelete(id);
     _sync.schedule();
     await reload();
+    Analytics.giftDelete(bulk: bulk);
   }
 
   Future<void> undoDelete(String id) async {
     await _repo.restore(id);
     _sync.schedule();
     await reload();
+    Analytics.giftUndoDelete();
   }
 
   String? _clean(String? s) {

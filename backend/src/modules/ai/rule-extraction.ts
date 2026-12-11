@@ -1,6 +1,7 @@
 import { fold } from '../../common/text';
 import { Candidate, ExtractionProvider } from './ai.types';
-import { parseVnAmount } from './vn-amount';
+import { normalizeCurrency } from '../../common/currency';
+import { AmountCtx, parseAmount } from './amount';
 
 /** Cụm quan hệ (đã fold) -> nhãn hiển thị. Dài trước ngắn. Không đoán khi người nói không nói. */
 const REL_PHRASES: Array<[string, string]> = [
@@ -38,9 +39,9 @@ const titleCase = (s: string) =>
 export class RuleExtractionProvider implements ExtractionProvider {
   readonly name = 'rule';
 
-  async extract(transcript: string): Promise<Candidate> {
+  async extract(transcript: string, ctx: AmountCtx = {}): Promise<Candidate> {
     const text = transcript.trim();
-    const amt = parseVnAmount(text);
+    const amt = parseAmount(text, ctx);
     const warnings: string[] = [];
     const tokens = text.split(/\s+/).filter(Boolean);
     const pre = tokens.slice(0, amt.startToken ?? tokens.length);
@@ -90,7 +91,7 @@ export class RuleExtractionProvider implements ExtractionProvider {
       guest_name: name || null,
       relationship_label: relationship,
       amount_vnd: amt.amount,
-      currency: 'VND',
+      currency: normalizeCurrency(ctx.currency),
       needs_review: warnings.length > 0,
       warnings,
     };

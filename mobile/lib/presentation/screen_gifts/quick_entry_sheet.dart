@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../configs/app_config.dart';
+import '../common_components/sheet_limit.dart';
+import '../../configs/currency_config.dart';
 import '../../controller/gift_controller.dart';
 import '../../models/ui_models/gift_status.dart';
 import '../../services/application/envelope_scanner.dart';
+import '../../utils/analytics.dart';
 import '../../utils/money.dart';
 import '../../utils/toast_utils.dart';
 import '../../values/app_colors.dart';
@@ -16,7 +18,7 @@ import '../common_components/money_input_formatter.dart';
 /// Nhập nhanh: tên + chip số tiền + nhóm + quan hệ, "Lưu & thêm tiếp" - không cần mở mic.
 Future<void> showQuickEntry({String? initialSide, ImageSource? scanSource}) =>
     Get.bottomSheet(
-      QuickEntrySheet(initialSide: initialSide, scanSource: scanSource),
+      SheetLimit(child: QuickEntrySheet(initialSide: initialSide, scanSource: scanSource)),
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
@@ -111,7 +113,7 @@ class _QuickEntrySheetState extends State<QuickEntrySheet> {
       _nameErr = name.isEmpty ? 'err_name'.tr : null;
       _amountErr = (amount == null || amount <= 0)
           ? 'err_amount'.tr
-          : (amount > AppConfig.maxAmountVnd ? 'err_amount_max'.tr : null);
+          : (amount > CurrencyConfig.maxAmount(Money.current) ? 'err_amount_max'.tr : null);
     });
     if (_nameErr != null || _amountErr != null) return false;
     setState(() => _saving = true);
@@ -125,6 +127,7 @@ class _QuickEntrySheetState extends State<QuickEntrySheet> {
         );
         if (!keep) return false;
       }
+      if (!await _c.ensureCapacity()) return false;
       await _c.addManual(
         name: name,
         amount: amount,
@@ -132,6 +135,7 @@ class _QuickEntrySheetState extends State<QuickEntrySheet> {
         side: _side,
         warnings: dups.isNotEmpty ? const ['possible_duplicate'] : const [],
       );
+      Analytics.giftAdd('quick');
       _lastSide = _side;
       _lastRel = _rel;
       _savedCount++;
@@ -163,8 +167,11 @@ class _QuickEntrySheetState extends State<QuickEntrySheet> {
             20,
             12,
             20,
-            MediaQuery.of(context).viewInsets.bottom +
-                MediaQuery.of(context).padding.bottom +
+            // Get.bottomSheet đã tự nâng sheet lên đúng bằng bàn phím (viewInsets): KHÔNG cộng thêm ở đây,
+            // nếu không sẽ thành khoảng trắng giữa nội dung và bàn phím. Mở bàn phím thì thanh điều hướng bị che.
+            (MediaQuery.of(context).viewInsets.bottom > 0
+                    ? 0.0
+                    : MediaQuery.of(context).padding.bottom) +
                 16,
           ),
           child: SingleChildScrollView(
@@ -196,7 +203,12 @@ class _QuickEntrySheetState extends State<QuickEntrySheet> {
                       ),
                     ),
                     TextButton.icon(
-                      onPressed: _scanning ? null : _scan,
+                      onPressed: _scanning
+                          ? null
+                          : () {
+                              Analytics.buttonTap('quick_entry', 'scan');
+                              _scan();
+                            },
                       icon: _scanning
                           ? const SizedBox(
                               width: 16,

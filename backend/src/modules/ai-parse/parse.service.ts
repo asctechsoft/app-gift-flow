@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { AppError, badRequest, conflict } from '../../common/app-error';
 import { VoiceJob } from '../../database/entities';
 import { AiService } from '../ai/ai.service';
+import type { FxInfo } from '../ai/fx.service';
 import { AuditService } from '../audit/audit.service';
 import { EventsService } from '../events/events.service';
 import { GiftsService } from '../gifts/gifts.service';
@@ -17,7 +18,9 @@ export interface ParseGiftResponse {
     guest_name: string | null;
     relationship: string | null;
     amount: number | null;
-    currency: 'VND';
+    currency: string;
+    /** Có khi đã quy đổi từ tiền người nói sang tiền sự kiện (F-17b). */
+    fx?: FxInfo;
   };
   needs_review: boolean;
   possible_duplicate: boolean;
@@ -60,7 +63,7 @@ export class ParseService {
     const event = await this.events.getOwned(ownerId, dto.event_id); // 404 nếu không phải của mình
     if (event.status === 'closed') throw conflict('event_closed', 'Sự kiện đã đóng');
 
-    await this.quotas.reserve(ownerId); // atomic, 429 khi hết lượt
+    await this.quotas.reserve(ownerId, 'voice'); // atomic, 429 khi hết lượt
 
     let job: VoiceJob;
     try {
@@ -78,16 +81,16 @@ export class ParseService {
         }),
       );
     } catch {
-      await this.quotas.release(ownerId);
+      await this.quotas.release(ownerId, 'voice');
       throw conflict('processing', 'Yêu cầu này đang được xử lý, hãy thử lại sau ít giây');
     }
 
     let outcome;
     try {
-      outcome = await this.ai.processText(text);
+      outcome = await this.ai.processText(text, { locale: dto.locale, currency: event.currency });
     } catch (e) {
       this.log.warn(`AI provider failed for job ${job.id}: ${(e as Error).message}`);
-      await this.quotas.release(ownerId); // lỗi nhà cung cấp: không tính lượt
+      await this.quotas.release(ownerId, 'voice'); // lỗi nhà cung cấp: không tính lượt
       await this.jobs.delete({ id: job.id }); // cho phép thử lại cùng request_id
       throw new AppError(502, 'provider_error', 'Dịch vụ AI tạm thời lỗi, hãy thử lại');
     }
@@ -107,7 +110,8 @@ export class ParseService {
         guest_name: name || null,
         relationship: candidate.relationship_label,
         amount: amount && amount > 0 ? amount : null,
-        currency: 'VND',
+        currency: event.currency || 'VND',
+        ...(candidate.fx ? { fx: candidate.fx } : {}),
       },
       needs_review: needsReview,
       possible_duplicate: dups.length > 0,

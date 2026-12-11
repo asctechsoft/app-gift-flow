@@ -1,9 +1,11 @@
+import 'package:asc_common/asc_common.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../controller/event_controller.dart';
 import '../../models/data_models/gift_event.dart';
 import '../../repository/gift_filter.dart';
+import '../../utils/analytics.dart';
 import '../../utils/date_fmt.dart';
 import '../../values/app_colors.dart';
 import '../../values/route_name.dart';
@@ -148,7 +150,7 @@ Future<GiftSort?> showGiftSortSheet(GiftSort current) {
                   color: picked == o.$1 ? AppColors.chip : Colors.transparent,
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: InkWell(
+                child: AppTouchable(pressedScale: 1, 
                   borderRadius: BorderRadius.circular(14),
                   onTap: () => setState(() => picked = o.$1),
                   child: Padding(
@@ -283,6 +285,7 @@ Future<void> showEventSwitcherSheet() {
                 label: 'event_create'.tr,
                 icon: Icons.add_rounded,
                 onPressed: () {
+                  Analytics.buttonTap('event_switcher', 'create_event');
                   Get.back<void>();
                   Get.toNamed<void>(RouteName.eventEdit);
                 },
@@ -311,7 +314,7 @@ class _EventPickTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => AppTouchable(borderRadius: BorderRadius.circular(18), 
     onTap: onTap,
     child: Container(
       padding: const EdgeInsets.all(10),
@@ -452,50 +455,12 @@ class _GiftAddMenu extends StatelessWidget {
   }
 }
 
-/// Màn trống của Danh sách: minh hoạ + 3 cách thêm phong bì đầu tiên.
+/// Màn trống của Danh sách: minh hoạ + lời nhắc dùng nút + / micro bên dưới để thêm phong bì đầu tiên.
 class GiftsEmptyState extends StatelessWidget {
-  const GiftsEmptyState({
-    super.key,
-    required this.onVoice,
-    required this.onManual,
-    required this.onScan,
-  });
-  final VoidCallback onVoice;
-  final VoidCallback onManual;
-  final VoidCallback onScan;
+  const GiftsEmptyState({super.key});
 
   @override
   Widget build(BuildContext context) {
-    Widget option(IconData icon, Color tint, Color bg, String title, String sub, VoidCallback onTap) =>
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: SoftCard(
-            onTap: onTap,
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14)),
-                  child: Icon(icon, color: tint),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                      Text(sub, style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
-                    ],
-                  ),
-                ),
-                Icon(Icons.chevron_right_rounded, color: AppColors.textSecondary),
-              ],
-            ),
-          ),
-        );
-
     return Column(
       children: [
         const SizedBox(height: 6),
@@ -509,20 +474,11 @@ class GiftsEmptyState extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Text(
-            'gifts_empty_msg'.tr,
+            'gifts_empty_hint'.tr,
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.textSecondary, height: 1.4),
           ),
         ),
-        const SizedBox(height: 16),
-        option(Icons.mic_rounded, const Color(0xFFE0457B), const Color(0xFFFFE7F1), 'gifts_empty_voice'.tr,
-            'gifts_empty_voice_sub'.tr, onVoice),
-        option(Icons.edit_rounded, AppColors.primary, AppColors.chip, 'gifts_empty_manual'.tr,
-            'gifts_empty_manual_sub'.tr, onManual),
-        option(Icons.document_scanner_outlined, const Color(0xFF3A6FE0), const Color(0xFFDDEBFF),
-            'gifts_empty_scan'.tr, 'gifts_empty_scan_sub'.tr, onScan),
-        const SizedBox(height: 6),
-        PrimaryButton(label: 'gifts_empty_cta'.tr, icon: Icons.add_rounded, onPressed: onManual),
       ],
     );
   }

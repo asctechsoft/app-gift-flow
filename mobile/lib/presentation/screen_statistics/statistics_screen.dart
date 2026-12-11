@@ -1,3 +1,4 @@
+import 'package:asc_common/asc_common.dart';
 import '../../values/app_assets.dart';
 import 'dart:math' as math;
 
@@ -8,6 +9,7 @@ import '../../controller/event_controller.dart';
 import '../../controller/gift_controller.dart';
 import '../../models/ui_models/gift_status.dart';
 import '../../repository/gift_repository.dart';
+import '../../utils/analytics.dart';
 import '../../utils/money.dart';
 import '../../values/app_colors.dart';
 import '../common_components/components.dart';
@@ -198,8 +200,13 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               (1, 'stats_tab_rel'.tr)
             ])
               Expanded(
-                child: GestureDetector(
-                  onTap: () => setState(() => _tab = t.$1),
+                child: AppTouchable(borderRadius: BorderRadius.circular(11), 
+                  onTap: () {
+                    if (_tab != t.$1) {
+                      Analytics.statisticsTab(t.$1 == 0 ? 'overview' : 'relationship');
+                    }
+                    setState(() => _tab = t.$1);
+                  },
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
                     padding: const EdgeInsets.symmetric(vertical: 11),

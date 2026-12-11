@@ -71,10 +71,10 @@ void main() {
       expect(DateFmt.display('2026-12-04'), '04/12/2026');
     });
 
-    test('tiếng Anh: 2,000,000 VND và ngày kiểu Mỹ', () async {
+    test('tiếng Anh: 2,000,000 ₫ và ngày kiểu Mỹ', () async {
       await initializeDateFormatting('en_US');
       Get.locale = const Locale('en', 'US');
-      expect(Money.format(2000000), '2,000,000 VND');
+      expect(Money.format(2000000), '2,000,000 ₫');
       expect(DateFmt.display('2026-12-04'), '12/4/2026');
     });
 

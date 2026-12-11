@@ -1,17 +1,22 @@
+import 'package:asc_common/asc_common.dart';
+import '../../services/application/legal_links.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../configs/pref_const.dart';
-import '../../configs/pref_defaults.dart';
-import '../../services/storage/pref_store.dart';
+import '../../configs/ads_config.dart';
+import '../../configs/app_figs.dart';
+import '../../services/application/app_ads.dart';
+import '../../services/application/billing_service.dart';
+import '../../services/application/plan_service.dart';
+import '../../utils/analytics.dart';
 import '../../utils/toast_utils.dart';
 import '../../values/app_colors.dart';
 import '../../values/route_name.dart';
 import '../common_components/components.dart';
 import 'iap_video_header.dart';
 
-/// Màn IAP DEMO (chưa nối Google Play Billing): giao diện gói Pro để duyệt luồng mua.
-/// Bấm "Tiếp tục" chỉ lưu gói giả lập trên máy, không tính tiền. (F-15)
+/// Màn chọn gói + thanh toán Google Play Billing (đăng ký tháng). Server xác minh giao dịch rồi cấp gói. (F-15)
+/// Bản dev/alpha không có sản phẩm trên Play -> dùng gói demo (không tính tiền) để test giao diện.
 class PremiumScreen extends StatefulWidget {
   const PremiumScreen({super.key});
 
@@ -20,7 +25,8 @@ class PremiumScreen extends StatefulWidget {
 }
 
 class _Plan {
-  const _Plan(this.id, this.titleKey, this.price, this.unitKey, this.subKey, {this.badgeKey});
+  const _Plan(this.id, this.titleKey, this.price, this.unitKey, this.subKey,
+      {this.badgeKey});
   final String id;
   final String titleKey;
   final String price;
@@ -30,49 +36,145 @@ class _Plan {
 }
 
 class _PremiumScreenState extends State<PremiumScreen> {
-  // Gói tháng đứng trước gói năm (theo thiết kế).
+  // Ba gói theo BR-47: Free (dùng thử 20 ngày), Basic (có ads) và Pro (không ads).
   static const _plans = [
-    _Plan('monthly', 'iap_plan_month', '59.000đ', 'iap_unit_month', 'iap_per_month'),
-    _Plan('yearly', 'iap_plan_year', '399.000đ', 'iap_unit_year', 'iap_per_year', badgeKey: 'iap_best'),
+    _Plan('free', 'iap_plan_free', '0đ', 'iap_unit_month', 'iap_free_sub'),
+    _Plan('basic', 'iap_plan_basic', '39.000đ', 'iap_unit_month',
+        'iap_basic_sub'),
+    _Plan('pro', 'iap_plan_pro', '69.000đ', 'iap_unit_month', 'iap_pro_sub',
+        badgeKey: 'iap_best'),
   ];
-  static const _perks = [
-    (Icons.event_available_rounded, 'iap_perk_event'),
-    (Icons.mic_rounded, 'iap_perk_voice'),
-    (Icons.insert_chart_rounded, 'iap_perk_stats'),
-  ];
+
+  /// Quyền lợi từng gói (BR-47): (1 = có, 0 = không/hạn chế, khoá chuỗi, tham số số lượng nếu có).
+  /// Cả 3 gói đều đủ tính năng, chỉ khác hạn mức và quảng cáo.
+  static const _features = <String, List<(int, String, String?)>>{
+    'free': [
+      (0, 'iap_f_ads_on', null),
+      (1, 'iap_f_env_n', '30'),
+      (1, 'iap_f_scan_n', '5'),
+      (1, 'iap_f_voice_n', '15'),
+    ],
+    'basic': [
+      (0, 'iap_f_ads_on', null),
+      (1, 'iap_f_env_n', '150'),
+      (1, 'iap_f_scan_n', '10'),
+      (1, 'iap_f_voice_n', '30'),
+    ],
+    'pro': [
+      (1, 'iap_f_ads_off', null),
+      (1, 'iap_f_env_n', '500'),
+      (1, 'iap_f_scan_n', '30'),
+      (1, 'iap_f_voice_unl', null),
+    ],
+  };
 
   /// Chiều cao phần video theo bề ngang màn hình (chưa tính vùng status bar).
   static const _videoRatio = 0.64;
-  static const _waveHeight = 46.0;
+  static const _waveHeight = 60.0;
 
-  late String _selected = 'yearly';
-  late String _owned = _knownPlan(PrefStore.getString(PrefConst.iapDemoPlan, PrefDefaults.iapDemoPlan));
+  /// Mở từ luồng onboarding: đóng màn này thì sang màn `next` (Đăng nhập) thay vì quay lại.
+  String? get _next {
+    final a = Get.arguments;
+    return a is Map && a['next'] is String ? a['next'] as String : null;
+  }
+
+  /// Nơi mở màn Premium (truyền qua arguments {'source': ...}); mặc định 'unknown'.
+  String get _source {
+    final a = Get.arguments;
+    return a is Map && a['source'] is String ? a['source'] as String : 'unknown';
+  }
+
+  void _close() {
+    Analytics.premiumClose();
+    final n = _next;
+    if (n != null) {
+      // Đóng Premium trong luồng onboarding: native toàn màn hình (FSN_open; bỏ qua nếu ads tắt) rồi sang bước kế.
+      AppAds.pushFullScreenNative(
+        context,
+        adUnitId: AdsConfig.openFullScreenNativeAdUnitId,
+        onContinue: () => Get.offAllNamed(n),
+      );
+    } else {
+      Get.back();
+    }
+  }
+
+  late String _selected = 'pro';
+  late String _owned = PlanService.plan;
+
+  Worker? _outcomeWorker;
+  Worker? _busyWorker;
+
+  @override
+  void initState() {
+    super.initState();
+    Analytics.premiumView(_source);
+    BillingService.lastOutcome.value = null;
+    _outcomeWorker = ever<PurchaseOutcome?>(BillingService.lastOutcome, _onOutcome);
+    _busyWorker = ever<bool>(BillingService.busy, (_) {
+      if (mounted) setState(() {});
+    });
+    BillingService.init().then((_) {
+      if (mounted) setState(() {}); // có giá thật từ Play
+    });
+    PlanService.syncFromServer().then((_) {
+      if (mounted) setState(() => _owned = PlanService.plan);
+    });
+  }
+
+  @override
+  void dispose() {
+    _outcomeWorker?.dispose();
+    _busyWorker?.dispose();
+    super.dispose();
+  }
+
+  void _onOutcome(PurchaseOutcome? o) {
+    if (!mounted || o == null) return;
+    switch (o) {
+      case PurchaseOutcome.success:
+        setState(() => _owned = PlanService.plan);
+        Toast.show('iap_success'.tr);
+      case PurchaseOutcome.cancelled:
+        Toast.show('iap_cancelled'.tr);
+      case PurchaseOutcome.pending:
+        Toast.show('iap_pending'.tr);
+      case PurchaseOutcome.failed:
+        Toast.show('iap_failed'.tr);
+    }
+  }
+
   bool _busy = false;
 
-  /// Gói demo cũ (vd. "lifetime") không còn trong danh sách thì coi như chưa mua.
-  static String _knownPlan(String id) => _plans.any((p) => p.id == id) ? id : '';
+  /// Giá theo store nếu có, không thì giá mặc định của UI.
+  String _price(_Plan p) => BillingService.priceOf(p.id) ?? p.price;
 
-  Color get _cream => AppColors.dark ? AppColors.background : const Color(0xFFFFF4EF);
+  Color get _cream =>
+      AppColors.dark ? AppColors.background : const Color(0xFFFFF4EF);
 
   Future<void> _buy() async {
-    setState(() => _busy = true);
-    await Future<void>.delayed(const Duration(milliseconds: 900)); // giả lập thanh toán
-    await PrefStore.setString(PrefConst.iapDemoPlan, _selected);
-    if (!mounted) return;
-    setState(() {
-      _owned = _selected;
-      _busy = false;
-    });
-    Toast.show('iap_demo_done'.tr);
-  }
-
-  Future<void> _restore() async {
-    Toast.show(_owned.isEmpty ? 'iap_restore_none'.tr : 'iap_restore_ok'.tr);
-  }
-
-  Future<void> _reset() async {
-    await PrefStore.remove(PrefConst.iapDemoPlan);
-    if (mounted) setState(() => _owned = '');
+    if (_selected == PlanService.free) {
+      // Về Free = huỷ đăng ký trên Google Play (gói tự về Free khi hết kỳ).
+      await BillingService.manageSubscription();
+      return;
+    }
+    if (BillingService.available) {
+      await BillingService.buy(_selected); // kết quả về qua _onOutcome
+      return;
+    }
+    if (!AppFigs.isProduct) {
+      // Bản test chưa có sản phẩm trên Play: gói demo, không tính tiền.
+      setState(() => _busy = true);
+      await PlanService.setDemoPlan(_selected);
+      if (!mounted) return;
+      setState(() {
+        _owned = _selected;
+        _busy = false;
+      });
+      Toast.show('iap_demo_done'.tr);
+      return;
+    }
+    Toast.show('iap_store_unavailable'.tr);
   }
 
   @override
@@ -82,83 +184,117 @@ class _PremiumScreenState extends State<PremiumScreen> {
     final top = mq.padding.top;
     final headerH = width * _videoRatio + top;
     final owned = _plans.where((p) => p.id == _owned).firstOrNull;
-    return Scaffold(
-      backgroundColor: _cream,
-      body: Stack(
-        children: [
-          SingleChildScrollView(
-            padding: EdgeInsets.only(bottom: mq.padding.bottom + 16),
-            child: Column(
-              children: [
-                SizedBox(
-                  height: headerH,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      const IapVideoHeader(),
-                      // Sóng che viền dưới của video.
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: -1,
-                        height: _waveHeight,
-                        child: CustomPaint(painter: _WavePainter(_cream)),
+    return PopScope(
+      canPop: _next == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _close();
+      },
+      child: Scaffold(
+        backgroundColor: _cream,
+        body: Stack(
+          children: [
+            Padding(
+              padding: EdgeInsets.only(bottom: mq.padding.bottom + 12),
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: headerH,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        const IapVideoHeader(),
+                        // Viền dưới video lượn sóng nhiều lớp + bóng đổ mềm.
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: -1,
+                          height: _waveHeight,
+                          child: CustomPaint(painter: _WavePainter(_cream)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Không cuộn: nếu màn thấp thì thu nhỏ nội dung cho vừa.
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.topCenter,
+                        child:
+                            SizedBox(width: width - 40, child: _content(owned)),
                       ),
-                    ],
+                    ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: _content(owned),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          Positioned(
-            top: top + 8,
-            right: 16,
-            child: GestureDetector(
-              onTap: () => Get.back(),
-              child: Semantics(
-                button: true,
-                label: 'back'.tr,
-                child: Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.9),
-                    shape: BoxShape.circle,
-                    boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 10, offset: Offset(0, 3))],
+            Positioned(
+              top: top + 8,
+              right: 16,
+              child: AppTouchable(borderRadius: BorderRadius.circular(60), 
+                onTap: _close,
+                child: Semantics(
+                  button: true,
+                  label: 'back'.tr,
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.9),
+                      shape: BoxShape.circle,
+                      boxShadow: const [
+                        BoxShadow(
+                            color: Color(0x26000000),
+                            blurRadius: 10,
+                            offset: Offset(0, 3))
+                      ],
+                    ),
+                    child: const Icon(Icons.close_rounded,
+                        color: Color(0xFF3B0A57), size: 24),
                   ),
-                  child: const Icon(Icons.close_rounded, color: Color(0xFF3B0A57), size: 24),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   Widget _content(_Plan? owned) {
-    final titleColor = AppColors.dark ? AppColors.text : const Color(0xFF3B0A57);
+    final titleColor =
+        AppColors.dark ? AppColors.text : const Color(0xFF3B0A57);
     return Column(
       children: [
-        Text(
-          'GiftFlow Pro',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontFamily: 'serif', fontSize: 32, fontWeight: FontWeight.w800, color: titleColor, height: 1.1),
+        // Tên gói theo gói đang chọn: Gift Voice Free / Basic / Pro.
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          child: Text(
+            'Gift Voice ${_selected[0].toUpperCase()}${_selected.substring(1)}',
+            key: ValueKey(_selected),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontFamily: 'serif',
+                fontSize: 32,
+                fontWeight: FontWeight.w800,
+                color: titleColor,
+                height: 1.1),
+          ),
         ),
         const SizedBox(height: 2),
-        CustomPaint(size: const Size(150, 10), painter: _SwooshPainter(AppColors.accent)),
+        CustomPaint(
+            size: const Size(150, 10),
+            painter: _SwooshPainter(AppColors.accent)),
         const SizedBox(height: 6),
         Text(
           'iap_tagline'.tr,
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 14, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+          style: TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w500),
         ),
-        const SizedBox(height: 16),
-        for (final p in _perks) _perkTile(p.$1, p.$2.tr),
         const SizedBox(height: 14),
         Padding(
           padding: const EdgeInsets.only(top: 10),
@@ -167,7 +303,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (var i = 0; i < _plans.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 12),
+                  if (i > 0) const SizedBox(width: 8),
                   Expanded(child: _planTile(_plans[i])),
                 ],
               ],
@@ -175,103 +311,174 @@ class _PremiumScreenState extends State<PremiumScreen> {
           ),
         ),
         const SizedBox(height: 14),
-        if (owned != null)
+        _featureCard(),
+        const SizedBox(height: 14),
+        if (owned != null && owned.id != PlanService.free)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
               'iap_owned'.trParams({'args1': owned.titleKey.tr}),
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800, fontSize: 13),
+              style: TextStyle(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13),
             ),
           ),
         SizedBox(
           width: double.infinity,
           child: PrimaryButton(
             label: _owned == _selected ? 'iap_current'.tr : 'iap_continue'.tr,
-            loading: _busy,
+            loading: _busy || BillingService.busy.value,
             radius: 30,
             onPressed: _owned == _selected ? null : _buy,
           ),
         ),
         const SizedBox(height: 6),
-        Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            TextButton(
-              onPressed: _restore,
-              child: Text(
-                'iap_restore'.tr,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: titleColor,
-                  decoration: TextDecoration.underline,
-                  decorationColor: AppColors.primary,
-                ),
-              ),
-            ),
-            if (_owned.isNotEmpty) TextButton(onPressed: _reset, child: Text('iap_reset'.tr, style: const TextStyle(fontSize: 13))),
-          ],
-        ),
+        if (_owned != PlanService.free)
+          TextButton(
+              onPressed: () {
+                Analytics.buttonTap('premium', 'manage');
+                BillingService.manageSubscription();
+              },
+              child:
+                  Text('iap_manage'.tr, style: const TextStyle(fontSize: 13))),
+        TextButton(
+            onPressed: BillingService.restore,
+            child: Text('iap_restore'.tr, style: const TextStyle(fontSize: 13))),
         Wrap(
           alignment: WrapAlignment.center,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             _linkText('terms_title'.tr, RouteName.terms),
-            Text('  ·  ', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
-            _linkText('privacy_title'.tr, RouteName.privacy),
+            Text('  ·  ',
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                Analytics.legalOpen('privacy');
+                openPrivacyPolicy();
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text('privacy_title'.tr,
+                    style: TextStyle(
+                        color: AppColors.textSecondary, fontSize: 12)),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 10),
-        Text('iap_terms'.tr, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary, fontSize: 10.5)),
-        const SizedBox(height: 4),
-        Text('iap_demo_note'.tr, textAlign: TextAlign.center, style: TextStyle(color: AppColors.primary, fontSize: 10.5, fontWeight: FontWeight.w600)),
+        Text('iap_terms'.tr,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 10.5)),
       ],
     );
   }
 
-  Widget _linkText(String text, String route) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: () => Get.toNamed(route),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Text(text, style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
-    ),
-  );
+  Widget _linkText(String text, String route) => AppTouchable(borderRadius: BorderRadius.circular(22), onTap: () {
+          Analytics.legalOpen(route == RouteName.terms ? 'terms' : 'privacy');
+          Get.toNamed(route);
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(text,
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+        ),
+      );
 
-  Widget _perkTile(IconData icon, String text) => Container(
-    margin: const EdgeInsets.only(bottom: 10),
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-    decoration: BoxDecoration(
-      color: AppColors.surface.withValues(alpha: 0.8),
-      borderRadius: BorderRadius.circular(22),
-      boxShadow: [BoxShadow(color: AppColors.primary.withValues(alpha: 0.08), blurRadius: 14, offset: const Offset(0, 5))],
-    ),
-    child: Row(
-      children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(13),
-            gradient: LinearGradient(
-              colors: [AppColors.chip, AppColors.accent.withValues(alpha: 0.35)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+  /// Danh sách quyền lợi của gói đang chọn (BR-47): người dùng thấy ngay Basic có gì, Pro có gì.
+  Widget _featureCard() {
+    final plan = _plans.firstWhere((p) => p.id == _selected);
+    final items = _features[_selected] ?? const [];
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      decoration: BoxDecoration(
+        color: AppColors.surface.withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+              color: AppColors.primary.withValues(alpha: 0.08),
+              blurRadius: 14,
+              offset: const Offset(0, 5))
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'iap_compare_title'.trParams({'args1': plan.titleKey.tr}),
+            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          for (final f in items)
+            _featureRow(f.$1, f.$3 == null ? f.$2.tr : f.$2.trParams({'args1': f.$3!})),
+          if (_selected == PlanService.free && _owned == PlanService.free)
+            Obx(() {
+              PlanService.aiPhotoLeft.value; // cập nhật sau khi đồng bộ /me
+              final d = PlanService.trialDaysLeft;
+              if (d == null) return const SizedBox.shrink();
+              return d <= 0
+                  ? _featureRow(2, 'iap_trial_ended'.tr)
+                  : _featureRow(2, 'iap_trial_left'.trParams({'args1': '$d'}));
+            }),
+          if (_selected == _owned)
+            Obx(() {
+              final p = PlanService.aiPhotoLeft.value;
+              final v = PlanService.aiVoiceLeft.value;
+              final unl = PlanService.aiVoiceUnlimited.value;
+              if (p == null || (v == null && !unl)) return const SizedBox.shrink();
+              return unl
+                  ? _featureRow(1, 'iap_quota_left_unl'.trParams({'args1': '$p'}))
+                  : _featureRow(1, 'iap_quota_left'.trParams({'args1': '$p', 'args2': '$v'}));
+            }),
+        ],
+      ),
+    );
+  }
+
+  Widget _featureRow(int kind, String text) {
+    final icon = switch (kind) {
+      1 => Icons.check_circle_rounded,
+      2 => Icons.info_outline_rounded,
+      _ => Icons.remove_circle_outline_rounded,
+    };
+    final color = switch (kind) {
+      1 => AppColors.primary,
+      2 => AppColors.textSecondary,
+      _ => AppColors.textSecondary.withValues(alpha: 0.8),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.3,
+                fontWeight: kind == 1 ? FontWeight.w700 : FontWeight.w500,
+                color: kind == 1 ? null : AppColors.textSecondary,
+              ),
             ),
           ),
-          child: Icon(icon, color: AppColors.primary, size: 22),
-        ),
-        const SizedBox(width: 14),
-        Expanded(child: Text(text, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 
   Widget _planTile(_Plan p) {
     final on = _selected == p.id;
-    return GestureDetector(
-      onTap: () => setState(() => _selected = p.id),
+    return AppTouchable(borderRadius: BorderRadius.circular(20), 
+      onTap: () {
+        if (_selected != p.id) Analytics.premiumPlanSelect(p.id);
+        setState(() => _selected = p.id);
+      },
       child: Stack(
         clipBehavior: Clip.none,
         fit: StackFit.passthrough,
@@ -279,15 +486,23 @@ class _PremiumScreenState extends State<PremiumScreen> {
           Container(
             padding: const EdgeInsets.fromLTRB(14, 14, 12, 12),
             decoration: BoxDecoration(
-              color: on ? AppColors.chip : AppColors.surface.withValues(alpha: 0.9),
+              color: on
+                  ? AppColors.chip
+                  : AppColors.surface.withValues(alpha: 0.9),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: on ? AppColors.primary : AppColors.border, width: on ? 2 : 1),
+              border: Border.all(
+                  color: on ? AppColors.primary : AppColors.border,
+                  width: on ? 2 : 1),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(p.titleKey.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                Text(p.titleKey.tr,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -296,14 +511,22 @@ class _PremiumScreenState extends State<PremiumScreen> {
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
                     children: [
-                      Text(p.price, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                      Text(_price(p),
+                          style: const TextStyle(
+                              fontSize: 17, fontWeight: FontWeight.w800)),
                       const SizedBox(width: 3),
-                      Text(p.unitKey.tr, style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+                      Text(p.unitKey.tr,
+                          style: TextStyle(
+                              fontSize: 11.5, color: AppColors.textSecondary)),
                     ],
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(p.subKey.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary)),
+                Text(p.subKey.tr,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 10.5, color: AppColors.textSecondary)),
               ],
             ),
           ),
@@ -314,8 +537,10 @@ class _PremiumScreenState extends State<PremiumScreen> {
               child: Container(
                 width: 22,
                 height: 22,
-                decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
-                child: const Icon(Icons.check_rounded, color: Colors.white, size: 15),
+                decoration: const BoxDecoration(
+                    color: AppColors.primary, shape: BoxShape.circle),
+                child: const Icon(Icons.check_rounded,
+                    color: Colors.white, size: 15),
               ),
             ),
           if (p.badgeKey != null)
@@ -324,8 +549,14 @@ class _PremiumScreenState extends State<PremiumScreen> {
               left: 12,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(gradient: AppColors.primaryGradient, borderRadius: BorderRadius.circular(8)),
-                child: Text(p.badgeKey!.tr, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                decoration: BoxDecoration(
+                    gradient: AppColors.primaryGradient,
+                    borderRadius: BorderRadius.circular(8)),
+                child: Text(p.badgeKey!.tr,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800)),
               ),
             ),
         ],
@@ -334,7 +565,8 @@ class _PremiumScreenState extends State<PremiumScreen> {
   }
 }
 
-/// Hai lớp sóng ở đáy video: lớp mờ phía sau, lớp màu nền phía trước (che viền video).
+/// Viền dưới video: hai lớp sóng (lớp mờ phía sau, lớp màu nền phía trước) và bóng đổ
+/// mềm trên đường cong để tạo cảm giác nổi, lượn sóng.
 class _WavePainter extends CustomPainter {
   const _WavePainter(this.color);
   final Color color;
@@ -344,13 +576,14 @@ class _WavePainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
     final back = Path()
-      ..moveTo(0, h * 0.35)
-      ..cubicTo(w * 0.25, h * 0.85, w * 0.5, h * 0.05, w * 0.78, h * 0.3)
-      ..cubicTo(w * 0.9, h * 0.42, w * 0.96, h * 0.2, w, h * 0.08)
+      ..moveTo(0, h * 0.30)
+      ..cubicTo(w * 0.25, h * 0.85, w * 0.5, h * 0.0, w * 0.78, h * 0.28)
+      ..cubicTo(w * 0.9, h * 0.42, w * 0.96, h * 0.18, w, h * 0.05)
       ..lineTo(w, h)
       ..lineTo(0, h)
       ..close();
     canvas.drawPath(back, Paint()..color = color.withValues(alpha: 0.5));
+
     final front = Path()
       ..moveTo(0, h * 0.62)
       ..cubicTo(w * 0.2, h * 0.2, w * 0.42, h * 0.95, w * 0.68, h * 0.62)
@@ -358,6 +591,16 @@ class _WavePainter extends CustomPainter {
       ..lineTo(w, h)
       ..lineTo(0, h)
       ..close();
+    // Bóng đổ: bản sao của lớp trước, dịch lên và làm mờ, vẽ trước lớp màu nền.
+    canvas.save();
+    canvas.translate(0, -5);
+    canvas.drawPath(
+      front,
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.28)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+    );
+    canvas.restore();
     canvas.drawPath(front, Paint()..color = color);
   }
 
@@ -374,7 +617,8 @@ class _SwooshPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final path = Path()
       ..moveTo(0, size.height * 0.7)
-      ..quadraticBezierTo(size.width * 0.5, -size.height * 0.2, size.width, size.height * 0.45);
+      ..quadraticBezierTo(
+          size.width * 0.5, -size.height * 0.2, size.width, size.height * 0.45);
     canvas.drawPath(
       path,
       Paint()

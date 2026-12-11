@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../models/data_models/gift_event.dart';
 import '../../models/data_models/gift_record.dart';
 import '../../models/ui_models/gift_status.dart';
+import '../../utils/analytics.dart';
 import '../../utils/text_utils.dart';
 
 class ExportColumns {
@@ -45,7 +46,7 @@ class ExportService {
     required Map<String, String> labels,
   }) async {
     final ex = Excel.createExcel();
-    final name = labels['sheet'] ?? 'GiftFlow';
+    final name = labels['sheet'] ?? 'Gift Voice';
     final sheet = ex[name];
     ex.delete('Sheet1');
     ex.setDefaultSheet(name);
@@ -53,7 +54,8 @@ class ExportService {
     final header = <String>[
       labels['no']!,
       if (columns.guest) labels['guest']!,
-      if (columns.amount) labels['amount']!,
+      // Ghi mã tiền tệ của sự kiện vào tiêu đề cột (F-17): số trong file là số nguyên theo tiền này.
+      if (columns.amount) '${labels['amount']!} (${event.currency})',
       if (columns.relationship) labels['relationship']!,
       if (columns.side) labels['side']!,
       if (columns.note) labels['note']!,
@@ -113,18 +115,23 @@ class ExportService {
         .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), '_')
         .replaceAll(RegExp(r'^_+|_+$'), '');
     final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
-    final file = File('${dir.path}/GiftFlow_${safe}_$stamp.xlsx');
+    final file = File('${dir.path}/GiftVoice_${safe}_$stamp.xlsx');
     await file.writeAsBytes(bytes, flush: true);
+    Analytics.exportBuild('xlsx');
     return ExportResult(file.path, gifts.length, total);
   }
 
-  /// Xóa các file GiftFlow_*.xlsx còn trong thư mục tạm.
+  /// Xóa các file GiftVoice_*.xlsx còn trong thư mục tạm.
   static Future<void> cleanup([Directory? dir]) async {
     try {
       final d = dir ?? await getTemporaryDirectory();
       await for (final f in d.list()) {
         final name = f.uri.pathSegments.last;
-        if (f is File && name.startsWith('GiftFlow_') && name.endsWith('.xlsx')) {
+        if (f is File &&
+            (name.startsWith('GiftVoice_') ||
+                name.startsWith(
+                    'GiftFlow_')) && // GiftFlow_ = tên cũ trước khi đổi tên app
+            name.endsWith('.xlsx')) {
           await f.delete();
         }
       }
@@ -144,5 +151,6 @@ class ExportService {
         subject: subject,
       ),
     );
+    Analytics.exportShare();
   }
 }

@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { UsageQuota } from '../../database/entities';
+import { UsageQuota, User } from '../../database/entities';
 import { QuotasService } from './quotas.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([UsageQuota])],
+  imports: [TypeOrmModule.forFeature([UsageQuota, User])],
   providers: [QuotasService],
   exports: [QuotasService],
 })

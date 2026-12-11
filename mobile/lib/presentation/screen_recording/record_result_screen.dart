@@ -4,10 +4,13 @@ import 'package:get/get.dart';
 import '../../controller/recording_controller.dart';
 import '../../models/data_models/gift_record.dart';
 import '../../models/ui_models/gift_status.dart';
+import '../../utils/analytics.dart';
 import '../../utils/money.dart';
 import '../../values/app_colors.dart';
 import '../../values/route_name.dart';
 import '../common_components/components.dart';
+import '../common_components/dialogs.dart';
+import '../common_components/swipe_actions.dart';
 import '../common_components/review_sheet.dart';
 import '../screen_shell/shell_screen.dart';
 
@@ -29,6 +32,17 @@ class RecordResultScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _delete(RecordingController c, GiftRecord g) async {
+    Analytics.buttonTap('record_result', 'swipe_delete');
+    final ok = await confirmDialog(
+      title: 'delete_gift_title'.tr,
+      message: 'delete_gift_msg'.tr,
+      confirmLabel: 'delete'.tr,
+      danger: true,
+    );
+    if (ok) await c.undoItem(g);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = Get.find<RecordingController>();
@@ -40,7 +54,10 @@ class RecordResultScreen extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: IconButton(
                 tooltip: 'close'.tr,
-                onPressed: () => Get.offAllNamed(RouteName.shell),
+                onPressed: () {
+                  Analytics.buttonTap('record_result', 'close');
+                  Get.offAllNamed(RouteName.shell);
+                },
                 icon: const Icon(Icons.close_rounded),
               ),
             ),
@@ -121,10 +138,21 @@ class RecordResultScreen extends StatelessWidget {
                     TopGiversCard(entries: c.topGivers),
                     if (c.topGivers.isNotEmpty) const SizedBox(height: 16),
                     for (final g in c.items) ...[
-                      GiftRow(
-                        gift: g,
-                        showSync: false,
-                        onTap: () => _review(c, g),
+                      SwipeActionRow(
+                        enabled: g.status != GiftStatus.processing,
+                        onEdit: () {
+                          Analytics.buttonTap('record_result', 'swipe_edit');
+                          _review(c, g);
+                        },
+                        onDelete: () => _delete(c, g),
+                        child: GiftRow(
+                          gift: g,
+                          showSync: false,
+                          onTap: () {
+                            Analytics.buttonTap('record_result', 'review_item');
+                            _review(c, g);
+                          },
+                        ),
                       ),
                       const SizedBox(height: 10),
                     ],
@@ -139,7 +167,10 @@ class RecordResultScreen extends StatelessWidget {
                   Expanded(
                     child: SecondaryButton(
                       label: 'result_continue'.tr,
-                      onPressed: () => Get.offNamed(RouteName.recording),
+                      onPressed: () {
+                        Analytics.buttonTap('record_result', 'continue');
+                        Get.offNamed(RouteName.recording);
+                      },
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -147,6 +178,7 @@ class RecordResultScreen extends StatelessWidget {
                     child: PrimaryButton(
                       label: 'result_view_list'.tr,
                       onPressed: () {
+                        Analytics.buttonTap('record_result', 'view_list');
                         Get.offAllNamed(RouteName.shell);
                         Get.find<ShellController>().go(2);
                       },

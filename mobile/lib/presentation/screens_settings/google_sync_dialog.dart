@@ -1,7 +1,9 @@
+import 'package:asc_common/asc_common.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../services/application/google_auth_service.dart';
+import '../../utils/analytics.dart';
 import '../../values/app_colors.dart';
 
 String _counts(Map<String, int> c) {
@@ -63,21 +65,30 @@ class _SyncChoiceDialog extends StatelessWidget {
             title: 'sync_choice_merge'.tr,
             desc: 'sync_choice_merge_desc'.tr,
             primary: true,
-            onTap: () => Get.back(result: SyncChoice.merge),
+            onTap: () {
+              Analytics.buttonTap('google_sync', 'merge');
+              Get.back(result: SyncChoice.merge);
+            },
           ),
           const SizedBox(height: 8),
           _option(
             icon: Icons.cloud_download_outlined,
             title: 'sync_choice_account'.tr,
             desc: 'sync_choice_account_desc'.tr,
-            onTap: () => _confirmReplace(),
+            onTap: () {
+              Analytics.buttonTap('google_sync', 'replace');
+              _confirmReplace();
+            },
           ),
         ],
       ),
     ),
     actions: [
       TextButton(
-        onPressed: () => Get.back(result: SyncChoice.cancel),
+        onPressed: () {
+          Analytics.buttonTap('google_sync', 'cancel');
+          Get.back(result: SyncChoice.cancel);
+        },
         child: Text('sync_choice_cancel'.tr),
       ),
     ],
@@ -136,7 +147,7 @@ class _SyncChoiceDialog extends StatelessWidget {
     required String desc,
     required VoidCallback onTap,
     bool primary = false,
-  }) => GestureDetector(
+  }) => AppTouchable(borderRadius: BorderRadius.circular(14), 
     onTap: onTap,
     child: Container(
       padding: const EdgeInsets.all(12),

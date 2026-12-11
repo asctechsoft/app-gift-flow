@@ -1,3 +1,4 @@
+import { maxAmountFor } from '../../common/currency';
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsWhere, IsNull, Like, MoreThan, MoreThanOrEqual, Repository } from 'typeorm';
@@ -7,6 +8,7 @@ import { AppConfig, CONFIG } from '../../config/config';
 import { Gift } from '../../database/entities';
 import { AuditService } from '../audit/audit.service';
 import { EventsService } from '../events/events.service';
+import { QuotasService } from '../quotas/quotas.service';
 import {
   ConfirmGiftDto,
   CreateGiftDto,
@@ -45,12 +47,26 @@ export class GiftsService {
     @InjectRepository(Gift) private readonly repo: Repository<Gift>,
     private readonly events: EventsService,
     private readonly audit: AuditService,
+    private readonly quotas: QuotasService,
     @Inject(CONFIG) private readonly cfg: AppConfig,
   ) {}
 
+  /** BR-47: số phong bì tối đa theo gói - chỉ chặn THÊM MỚI, dữ liệu cũ vẫn xem/sửa/xuất được. */
+  private async assertGiftCapacity(ownerId: string): Promise<void> {
+    const t = await this.quotas.trialOf(ownerId);
+    if (t.trialExpired) {
+      throw new AppError(403, 'trial_expired', 'Đã hết 20 ngày dùng thử, hãy nâng cấp gói Basic hoặc Pro để thêm phong bì');
+    }
+    const max = (await this.quotas.limitsFor(ownerId)).maxGifts;
+    const n = await this.repo.count({ where: { ownerId, deletedAt: IsNull() } });
+    if (n >= max) {
+      throw new AppError(403, 'gift_limit_reached', `Đã đạt giới hạn ${max} phong bì của gói hiện tại, hãy nâng cấp gói`);
+    }
+  }
+
   /** BR02/BR05: bản ghi confirmed phải có tên và số tiền hợp lệ. */
-  private assertValid(status: string, name: string, amount: number): void {
-    if (amount < 0 || amount > this.cfg.maxAmountVnd) {
+  private assertValid(status: string, name: string, amount: number, currency?: string): void {
+    if (amount < 0 || amount > maxAmountFor(currency, this.cfg.maxAmountVnd)) {
       throw badRequest('amount_out_of_range', 'Số tiền vượt giới hạn cho phép');
     }
     if (status === 'confirmed') {
@@ -123,7 +139,7 @@ export class GiftsService {
     if (ev.status === 'closed') throw conflict('event_closed', 'Sự kiện đã đóng');
     const existing = await this.repo.findOne({ where: { ownerId, clientRequestId: dto.client_request_id } });
     if (existing) return giftToApi(existing);
-    this.assertValid('confirmed', dto.guest_name, dto.amount_vnd);
+    this.assertValid('confirmed', dto.guest_name, dto.amount_vnd, ev.currency);
     return giftToApi(
       await this.insert(ownerId, {
         id: dto.client_request_id,
@@ -147,6 +163,7 @@ export class GiftsService {
       'id' | 'eventId' | 'guestName' | 'relationshipLabel' | 'amountVnd' | 'note' | 'status' | 'source' | 'side' | 'transcript'
     > & { createdAt?: Date; updatedAt?: Date },
   ): Promise<Gift> {
+    await this.assertGiftCapacity(ownerId);
     const now = new Date();
     const saved = await this.repo.save(
       this.repo.create({
@@ -170,10 +187,10 @@ export class GiftsService {
 
   /** PUT idempotent cho outbox của app; last-write-wins theo updated_at. */
   async upsert(ownerId: string, id: string, dto: UpsertGiftDto) {
-    await this.events.getOwned(ownerId, dto.event_id, true);
+    const evUp = await this.events.getOwned(ownerId, dto.event_id, true);
     const existing = await this.repo.findOne({ where: { id } });
     if (existing && existing.ownerId !== ownerId) throw notFound('Không tìm thấy bản ghi');
-    this.assertValid(dto.status, dto.guest_name, dto.amount_vnd);
+    this.assertValid(dto.status, dto.guest_name, dto.amount_vnd, evUp.currency);
     const updatedAt = dto.updated_at ? new Date(dto.updated_at) : new Date();
 
     if (!existing) {
@@ -216,11 +233,12 @@ export class GiftsService {
 
   async patch(ownerId: string, id: string, dto: PatchGiftDto) {
     const g = await this.getOwned(ownerId, id);
+    const evPatch = await this.events.getOwned(ownerId, g.eventId, true);
     const before = { status: g.status, amount_vnd: g.amountVnd };
     const name = dto.guest_name ?? g.guestName;
     const amount = dto.amount_vnd ?? g.amountVnd;
     const status = dto.status ?? g.status;
-    this.assertValid(status, name, amount);
+    this.assertValid(status, name, amount, evPatch.currency);
     g.guestName = name.trim();
     g.amountVnd = amount;
     g.status = status;

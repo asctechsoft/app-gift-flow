@@ -237,7 +237,10 @@ class SoftCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Padding(padding: padding, child: child),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Padding(padding: padding, child: child),
+      ),
     );
     if (onTap == null) return card;
     return AppTouchable(
@@ -619,8 +622,11 @@ class EmptyState extends StatelessWidget {
     this.actionLabel,
     this.onAction,
     this.asset,
+    this.compact = false,
   });
   final IconData icon;
+  /// Bản gọn: bớt khoảng đệm trên/dưới và ảnh nhỏ hơn (dùng trong thẻ ở Trang chủ).
+  final bool compact;
   /// Hình minh hoạ 3D thay cho biểu tượng tròn (nếu có).
   final String? asset;
   final String title;
@@ -629,14 +635,27 @@ class EmptyState extends StatelessWidget {
   final VoidCallback? onAction;
 
   @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) {
+          final body = _body();
+          // Cha có chiều cao cố định (SizedBox) mà nội dung cao hơn (chữ lớn) thì cho cuộn, không tràn.
+          if (!box.hasBoundedHeight) return Center(child: body);
+          return SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight),
+              child: Center(child: body),
+            ),
+          );
+        },
+      );
+
+  Widget _body() => Padding(
+          padding: compact ? const EdgeInsets.fromLTRB(20, 6, 20, 14) : const EdgeInsets.all(28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (asset != null)
-                Image.asset(asset!, height: 124, fit: BoxFit.contain)
+                Image.asset(asset!, height: compact ? 108 : 124, fit: BoxFit.contain)
               else
                 Container(
                   width: 84,
@@ -647,7 +666,7 @@ class EmptyState extends StatelessWidget {
                   ),
                   child: Icon(icon, size: 40, color: AppColors.primary),
                 ),
-              const SizedBox(height: 16),
+              SizedBox(height: compact ? 8 : 16),
               Text(
                 title,
                 textAlign: TextAlign.center,
@@ -663,12 +682,11 @@ class EmptyState extends StatelessWidget {
                 ),
               ],
               if (actionLabel != null) ...[
-                const SizedBox(height: 18),
+                SizedBox(height: compact ? 12 : 18),
                 PrimaryButton(label: actionLabel!, onPressed: onAction),
               ],
             ],
           ),
-        ),
       );
 }
 
@@ -872,9 +890,7 @@ class SideSelector extends StatelessWidget {
         children: [
           for (final o in opts)
             Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onChanged(o.$1),
+              child: AppTouchable(borderRadius: BorderRadius.circular(11), onTap: () => onChanged(o.$1),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 160),
                   constraints: BoxConstraints(minHeight: dense ? 40 : 46),

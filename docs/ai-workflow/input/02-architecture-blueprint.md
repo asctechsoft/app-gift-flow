@@ -1,4 +1,4 @@
-# 02 - Architecture Blueprint (GiftFlow AI)
+# 02 - Architecture Blueprint (Gift Voice)
 
 Phạm vi: app Flutter `mobile/` (package `gift_flow`, applicationId `com.asc.gift_flow`), backend NestJS `backend/`, và phần dùng chung với `D:\App_Start_Up\music_asc\muvik`.
 Mọi khẳng định bên dưới đã đối chiếu với mã nguồn tại thời điểm viết (working tree có nhiều thay đổi chưa commit - xem mục 9). Tham chiếu dạng `file:dòng`, đường dẫn tính từ `mobile/lib/` (Flutter) hoặc `backend/src/` (NestJS) trừ khi ghi khác.
@@ -128,6 +128,13 @@ sequenceDiagram
 - Bàn phím: `main.dart` bọc `MediaQuery` bằng `effectiveViewInsets` (`lib/utils/keyboard_inset.dart`): khi Android đã thu nhỏ cửa sổ (`adjustResize`) mà Flutter vẫn báo `viewInsets.bottom`, phần inset đã bị trừ để Scaffold/bottom sheet không cộng đôi (C-01).
 - Quét phong bì (camera): ảnh chụp được cắt theo khung quét (`cropRectForFrame`, `lib/utils/scan_crop.dart`) trước khi vào `EnvelopeScanController.useImage`.
 - IAP: `screens_iap/premium_screen.dart` chỉ là **demo** - gói 59.000đ/tháng (đứng trước), 399.000đ/năm, lưu `PrefConst.iapDemoPlan` cục bộ; đầu màn là `iap_video_header.dart` (package `video_player`, asset `assets/videos/bg_iap.mp4`, ảnh tĩnh dự phòng `img_iap_poster.webp`) + `_WavePainter` che viền video; chưa nối Google Play Billing; backend luôn `plan: 'free'`.
+
+### 2.7b Quảng cáo (AdMob) - phân vai gói dùng chung
+
+- `asc_common` = nền kiến trúc/UI (component, localization, prefs, logging, flavor); **không** chứa ads. `dsp_base` = Firebase + AdMob + consent, ghim git `asctechsoft/dsp_base_app` (nhánh `feat/global-ads-flows`, commit `da12f52`; chưa merge `main`). App nào cần ads mới thêm `dsp_base`.
+- Lớp dùng chung trong `dsp_base`: `DspGlobalBanner` + `DspBannerHost` (banner chung ngoài Navigator, giữ cây widget cố định), `DspNativeAdCard` (chỉ chiếm chỗ khi đã tải), `DspFullScreenNativeAdScreen` (+ factory Kotlin riêng của app), `DspActionInterstitial` (sau thao tác, trần ngày), `DspAdsConfig.extraHideCondition` (điều kiện ẩn riêng của app).
+- Phần riêng Gift Voice: `AppAds` (ad unit, danh sách route, `isPremium`, Remote Config `ads_enabled`, interstitial splash), `FsnNativeAdFactory.kt` + `lout_fsn_native_ad.xml` (đăng ký ở `MainActivity`), `manifestPlaceholders["admobAppId"]` (product dùng `-PADMOB_APP_ID`, flavor khác dùng App ID mẫu của Google).
+- Khởi động: `main.dart` → `AppCheckService.init()` rồi `AppAds.init()` (chờ tối đa 6s, không ném lỗi). `firebase_core ^4` / `firebase_app_check ^0.4` để khớp `dsp_base`.
 
 ### 2.8 Hạ tầng dữ liệu cục bộ
 

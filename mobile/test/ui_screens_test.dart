@@ -1,6 +1,7 @@
 // Chụp màn hình các màn hình đã thiết kế lại với dữ liệu mẫu (SQLite thật qua ffi),
 // font thật (Roboto của Flutter SDK) -> phát hiện tràn bố cục (overflow) và lỗi runtime.
 // Ảnh nằm ở test/_shots/*.png (không commit).
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -40,6 +41,8 @@ import 'package:gift_flow/repository/outbox_repository.dart';
 import 'package:gift_flow/repository/plan_repository.dart';
 import 'package:gift_flow/controller/plan_controller.dart';
 import 'package:gift_flow/presentation/screen_plan/plan_screen.dart';
+import 'package:gift_flow/presentation/screen_recording/recording_screen.dart';
+import 'package:gift_flow/controller/recording_controller.dart';
 import 'package:gift_flow/presentation/screen_plan/plan_sheets.dart';
 import 'package:gift_flow/services/application/api_client.dart';
 import 'package:gift_flow/services/application/feedback_service.dart';
@@ -245,6 +248,26 @@ void main() {
     await t.pump(const Duration(seconds: 12));
   }
 
+  testWidgets('Màn ghi âm: trạng thái "đang bật micro" dựng không lỗi', (t) async {
+    final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    m.setMockMethodCallHandler(const MethodChannel('flutter.baseflow.com/permissions/methods'), (call) async {
+      if (call.method == 'requestPermissions') return <int, int>{7: 1};
+      return 1;
+    });
+    // khởi tạo nhận dạng giọng nói "treo" -> giữ trạng thái starting
+    final hang = Completer<Object?>();
+    m.setMockMethodCallHandler(const MethodChannel('plugin.csdcorp.com/speech_to_text'), (call) => hang.future);
+    final ec = Get.find<EventController>();
+    ec.active.value = ec.events.first;
+    final rc = Get.put(RecordingController(
+      ApiClient(), gifts, ec, Get.find<GiftController>(), Get.find<SettingsController>(),
+    ));
+    await pumpShot(t, const RecordingScreen(), 'recording_starting', after: () async {
+      expect(rc.state.value, RecState.starting);
+    });
+    Get.delete<RecordingController>();
+  });
+
   test('Truy vấn danh sách/khách/xu hướng/lọc trả đúng dữ liệu', () async {
     final all = await gifts.search(const GiftFilter());
     expect(all.length, 9);
@@ -379,17 +402,40 @@ void main() {
       const PremiumScreen(),
       'premium',
       after: () async {
-        // F-15 AC1-4: thiết kế mới - tiêu đề Pro, 3 quyền lợi, 2 gói (tháng trước năm), không còn trọn đời.
-        expect(find.text('GiftFlow Pro'), findsOneWidget);
-        expect(find.text('Gói tháng'), findsOneWidget);
-        expect(find.text('Gói năm'), findsOneWidget);
+        // F-15 / BR-47: tiêu đề Pro, 2 gói Basic (trước) và Pro, giá 39.000đ/69.000đ, không còn trọn đời.
+        expect(find.text('Gift Voice Pro'), findsOneWidget);
+        expect(find.text('Gói Basic'), findsOneWidget);
+        expect(find.text('Gói Pro'), findsOneWidget);
+        expect(find.text('39.000đ'), findsOneWidget);
+        expect(find.text('69.000đ'), findsOneWidget);
         expect(find.text('Trọn đời'), findsNothing);
         expect(
-          t.getTopLeft(find.text('Gói tháng')).dx,
-          lessThan(t.getTopLeft(find.text('Gói năm')).dx),
+          t.getTopLeft(find.text('Gói Basic')).dx,
+          lessThan(t.getTopLeft(find.text('Gói Pro')).dx),
         );
+        // Quyền lợi gói đang chọn (mặc định Pro): 500 phong bì, quét 30/ngày, voice không giới hạn, không ads.
+        expect(find.text('Tối đa 500 phong bì'), findsOneWidget);
+        expect(find.text('Quét phong bì AI (30 lần mỗi ngày)'), findsOneWidget);
+        expect(find.text('Ghi tiền mừng bằng giọng AI không giới hạn'), findsOneWidget);
+        expect(find.text('Không hiển thị quảng cáo'), findsOneWidget);
+        // Basic: 150 phong bì, quét 10/ngày, 30 lượt voice/ngày, có ads.
+        await t.tap(find.text('Gói Basic'));
+        await t.pump(const Duration(milliseconds: 200));
+        expect(find.text('Gift Voice Basic'), findsOneWidget); // tiêu đề đổi theo gói đang chọn
+        expect(find.text('Tối đa 150 phong bì'), findsOneWidget);
+        expect(find.text('Quét phong bì AI (10 lần mỗi ngày)'), findsOneWidget);
+        expect(find.text('30 lượt ghi tiền mừng bằng giọng AI mỗi ngày'), findsOneWidget);
+        expect(find.text('Có hiển thị quảng cáo'), findsOneWidget);
         expect(find.text('Tiếp tục'), findsOneWidget);
         expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+        // Free: 30 phong bì, quét 5/ngày, 15 lượt voice/ngày, có ads (dùng thử 20 ngày).
+        await t.tap(find.text('Gói Free'));
+        await t.pump(const Duration(milliseconds: 200));
+        expect(find.text('Gift Voice Free'), findsOneWidget);
+        expect(find.text('Tối đa 30 phong bì'), findsOneWidget);
+        expect(find.text('Quét phong bì AI (5 lần mỗi ngày)'), findsOneWidget);
+        expect(find.text('15 lượt ghi tiền mừng bằng giọng AI mỗi ngày'), findsOneWidget);
+        expect(find.text('Dùng thử 20 ngày'), findsWidgets);
         // Video lỗi/không có nền tảng trong test -> vẫn hiện ảnh tĩnh, không ném lỗi.
         expect(find.byType(Image), findsWidgets);
       },

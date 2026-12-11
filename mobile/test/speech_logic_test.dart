@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gift_flow/services/application/speech_logic.dart';
 
 void main() {
+  speechLocaleTests();
   group('pickVietnameseLocale', () {
     test('ưu tiên vi_VN dù đứng sau', () {
       expect(pickVietnameseLocale(['en_US', 'vi', 'vi_VN']), 'vi_VN');
@@ -161,6 +162,31 @@ void main() {
       expect(p.shouldAutoRestart(turnHadUtterance: true), isFalse);
       p.userStartedTurn();
       expect(p.shouldAutoRestart(turnHadUtterance: true), isTrue);
+    });
+  });
+}
+
+void speechLocaleTests() {
+  group('pickSpeechLocale (F-17: STT theo ngôn ngữ app)', () {
+    test('ko -> ko_KR; ja -> ja_JP; en -> en_US', () {
+      const ids = ['en_GB', 'en_US', 'ko_KR', 'ja_JP', 'vi_VN'];
+      expect(pickSpeechLocale(ids, 'ko'), 'ko_KR');
+      expect(pickSpeechLocale(ids, 'ja'), 'ja_JP');
+      expect(pickSpeechLocale(ids, 'en'), 'en_US');
+    });
+    test('zh: đúng quốc gia/vùng, nhận cmn', () {
+      const ids = ['zh_CN', 'zh_TW', 'zh_HK'];
+      expect(pickSpeechLocale(ids, 'zh', 'TW'), 'zh_TW');
+      expect(pickSpeechLocale(ids, 'zh'), 'zh_CN');
+      expect(pickSpeechLocale(['cmn-Hans-CN', 'en_US'], 'zh'), 'cmn-Hans-CN');
+    });
+    test('id nhận in_ID (Android cũ)', () {
+      expect(pickSpeechLocale(['in_ID', 'en_US'], 'id'), 'in_ID');
+    });
+    test('không có ngôn ngữ -> null; WithFallback thử en_US', () {
+      expect(pickSpeechLocale(['en_US'], 'ko'), isNull);
+      expect(pickSpeechLocaleWithFallback(['en_US', 'fr_FR'], 'ko'), 'en_US');
+      expect(pickSpeechLocaleWithFallback(['fr_FR'], 'ko'), isNull);
     });
   });
 }

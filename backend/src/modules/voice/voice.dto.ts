@@ -33,6 +33,12 @@ export class VoiceSegmentDto {
   @MaxLength(500)
   transcript_text?: string;
 
+  @ApiPropertyOptional({ description: 'Ngôn ngữ nói (BCP-47). Thiếu = vi.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  locale?: string;
+
 }
 
 /** Chỉ dùng cho tài liệu Swagger (file nằm ở multipart, không nằm trong body DTO). */

@@ -1,3 +1,4 @@
+import { normalizeCurrency } from '../../common/currency';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
@@ -17,6 +18,7 @@ export const invitationToApi = (i: Invitation) => ({
   location: i.location,
   planned_vnd: i.plannedVnd,
   given_vnd: i.givenVnd,
+  currency: i.currency,
   status: i.status,
   note: i.note,
   created_at: i.createdAt.toISOString(),
@@ -59,6 +61,7 @@ export class InvitationsService {
       location: clean(dto.location),
       plannedVnd: dto.planned_vnd ?? 0,
       givenVnd: dto.given_vnd ?? 0,
+      currency: normalizeCurrency(dto.currency),
       status: dto.status ?? 'upcoming',
       note: clean(dto.note),
       searchKey: fold(`${name} ${dto.relationship ?? ''} ${dto.location ?? ''}`).slice(0, 400),

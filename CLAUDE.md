@@ -1,4 +1,4 @@
-# CLAUDE.md (GiftFlow AI)
+# CLAUDE.md (Gift Voice)
 
 Monorepo: `mobile/` (Flutter) + `backend/` (NestJS). Chi tiết từng phần: `mobile/CLAUDE.md`, `backend/README.md`.
 

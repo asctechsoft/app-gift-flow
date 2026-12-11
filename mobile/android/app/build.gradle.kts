@@ -19,6 +19,9 @@ if (keyPropertiesFile.exists()) {
     FileInputStream(keyPropertiesFile).use { keyProperties.load(it) }
 }
 
+// App ID AdMob mẫu của Google: dùng cho mọi flavor trừ product (có ADMOB_APP_ID thật).
+val sampleAdmobAppId = "ca-app-pub-3940256099942544~3347511713"
+
 android {
     namespace = "com.asc.gift_flow"
     // permission_handler_android 14 needs compileSdk 37; it is backward
@@ -44,6 +47,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["admobAppId"] = sampleAdmobAppId
     }
 
     signingConfigs {
@@ -74,6 +78,11 @@ android {
         }
         create("product") {
             dimension = "environment"
+            // App ID AdMob thật của app (dạng ca-app-pub-XXXX~YYYY): truyền
+            // -PADMOB_APP_ID=... hoặc khai báo trong android/gradle.properties (git-ignored).
+            // Chưa có thì dùng App ID mẫu của Google để build vẫn chạy (không hiện ads thật).
+            manifestPlaceholders["admobAppId"] =
+                (project.findProperty("ADMOB_APP_ID") as String?) ?: sampleAdmobAppId
         }
         create("claude") {
             dimension = "environment"

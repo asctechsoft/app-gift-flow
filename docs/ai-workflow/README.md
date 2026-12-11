@@ -1,4 +1,4 @@
-# AI-Assisted Development Workflow (GiftFlow AI)
+# AI-Assisted Development Workflow (Gift Voice)
 
 Mục tiêu: dùng AI để hiện thực hoá giải pháp thiết kế và sinh mã nguồn theo MỘT chuẩn chung, mọi
 thay đổi đi qua cùng một luồng để sau này sửa không mệt. Áp dụng cho cả `mobile/` và `backend/`;

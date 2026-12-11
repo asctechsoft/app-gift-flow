@@ -1,7 +1,7 @@
 {
   "name": "giftflow-api",
   "version": "1.0.0",
-  "description": "GiftFlow AI backend (NestJS + TypeORM + PostgreSQL)",
+  "description": "Gift Voice backend (NestJS + TypeORM + PostgreSQL)",
   "private": true,
   "license": "UNLICENSED",
   "engines": {

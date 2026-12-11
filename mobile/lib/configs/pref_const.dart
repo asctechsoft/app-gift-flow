@@ -5,11 +5,16 @@ class PrefConst {
   static const String language = 'language';
   static const String followSystemLanguage = 'follow_system_language';
   static const String languageChosen = 'language_chosen';
+  /// Tiền tệ mặc định do người dùng chọn (rỗng = theo ngôn ngữ app, F-17).
+  static const String defaultCurrency = 'default_currency';
   static const String tourSeen = 'tour_seen';
   static const String rateLastPromptAt = 'rate_last_prompt_at';
   static const String rateStoreOpenedAt = 'rate_store_opened_at';
   static const String appOpenCount = 'app_open_count';
   static const String iapDemoPlan = 'iap_demo_plan';
+  /// Hết hạn dùng thử gói Free (epoch ms, từ GET /me); 0 = chưa biết.
+  static const String trialEndsAtMs = 'trial_ends_at_ms';
+  static const String adsActionInterDaily = 'ads_action_inter_daily'; // "yyyyMMdd:số lần"
   static const String onboardingSeen = 'onboarding_seen';
   static const String activeEventId = 'active_event_id';
   static const String activeEventPinned = 'active_event_pinned';

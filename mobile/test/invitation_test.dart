@@ -54,7 +54,7 @@ void main() {
   });
 
   group('planReminders', () {
-    test('20:00 tối hôm trước + 2 giờ trước giờ diễn ra', () {
+    test('20:00 tối hôm trước + 3 giờ trước giờ diễn ra', () {
       final r = NotificationService.planReminders(
         [inv('a', '2030-06-12', time: '10:00', planned: 500000)],
         now,
@@ -62,7 +62,7 @@ void main() {
       expect(r.length, 2);
       final ats = r.map((e) => e.at).toList()..sort();
       expect(ats[0], DateTime(2030, 6, 11, 20));
-      expect(ats[1], DateTime(2030, 6, 12, 8));
+      expect(ats[1], DateTime(2030, 6, 12, 7));
     });
 
     test('không có giờ: nhắc 08:00 ngày diễn ra', () {
@@ -75,7 +75,7 @@ void main() {
 
     test('bỏ qua mốc đã qua, lời mời đã đi/bỏ qua và quá hạn', () {
       final r = NotificationService.planReminders([
-        inv('a', '2030-06-10', time: '10:00'), // hôm nay 10:00: nhắc 08:00 đã qua, 20:00 hôm trước đã qua
+        inv('a', '2030-06-10', time: '10:00'), // hôm nay 10:00: nhắc 07:00 đã qua, 20:00 hôm trước đã qua
         inv('b', '2030-06-20', status: InviteState.attended),
         inv('c', '2030-06-21', status: InviteState.skipped),
         inv('d', '2030-06-01'),

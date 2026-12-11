@@ -35,13 +35,13 @@ export class EnvelopeService {
     }
     const mime = dto.mime ?? 'image/jpeg';
 
-    await this.quotas.reserve(ownerId); // atomic: 429 quota_exceeded / ai_capacity
+    await this.quotas.reserve(ownerId, 'photo'); // atomic: 403 plan_required / 429 quota_exceeded / ai_capacity
     let result: EnvelopeResult;
     try {
       result = await this.ai.readEnvelope(img.base64, mime);
     } catch (e) {
       this.log.warn(`envelope provider failed bytes=${img.bytes}: ${(e as Error).message}`);
-      await this.quotas.release(ownerId); // lỗi nhà cung cấp: không tính lượt
+      await this.quotas.release(ownerId, 'photo'); // lỗi nhà cung cấp: không tính lượt
       throw new AppError(502, 'provider_error', 'Dịch vụ AI tạm thời lỗi, hãy thử lại');
     }
     this.log.log(`envelope bytes=${img.bytes} mime=${mime} names=${result.names.length} amount_text=${result.has_amount_text}`);

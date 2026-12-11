@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../services/storage/pref_store.dart';
+import '../utils/analytics.dart';
 import 'tour_steps.dart';
 
 /// Điều khiển tour lần đầu THEO TỪNG TAB: mỗi tab có cờ "đã xem" riêng và chỉ
@@ -74,7 +75,7 @@ class TourController extends GetxController {
   }
 
   /// Chạy tour của [tab] nếu chưa xem (hoặc [force]). Trả về true nếu bắt đầu.
-  Future<bool> startTab(int tab, {bool force = false}) async {
+  Future<bool> startTab(int tab, {bool force = false, bool Function()? stillValid}) async {
     if (active.value || _moving) return false;
     if (!force && seen(tab)) return false;
     final steps = tourSteps.where((s) => s.tab == tab).toList();
@@ -83,20 +84,30 @@ class TourController extends GetxController {
     try {
       for (var i = 0; i < steps.length; i++) {
         if (await waitForAnchor(steps[i].anchorId, timeout: const Duration(seconds: 3))) {
+          // Người dùng đã đổi sang tab khác trong lúc chờ: bỏ qua (anchor của tab cũ vẫn còn trong cây
+          // nên nếu cứ hiện sẽ chỉ vào ô trắng/ngoài màn hình).
+          if (stillValid != null && !stillValid()) return false;
           _steps = steps;
           _tab = tab;
           await _reveal(steps[i].anchorId);
           index.value = i;
           active.value = true;
+          Analytics.tourStepView(tab, i);
           return true;
         }
       }
-      // Không có anchor nào hiện: coi như đã xem để không lặp mãi.
-      await PrefStore.setBool(seenKey(tab), true);
+      // Chưa có anchor nào hiện (vd. tab Danh sách khi chưa có sự kiện nên chỉ có màn trống): KHÔNG đánh dấu
+      // đã xem, để khi nội dung xuất hiện (tạo sự kiện) hoặc mở lại tab thì tour vẫn chạy.
       return false;
     } finally {
       _moving = false;
     }
+  }
+
+  /// Đổi tab dưới cùng khi một tour tab khác đang chạy: dừng tour đó (không đánh dấu đã xem,
+  /// để lần quay lại tab ấy vẫn được giới thiệu).
+  void cancelIfTabChanged(int newTab) {
+    if (active.value && _tab != newTab && _tab < planTourGroup) active.value = false;
   }
 
   Future<void> next() => _go(1);
@@ -107,17 +118,23 @@ class TourController extends GetxController {
     if (!active.value || _moving) return;
     _moving = true;
     try {
-      var i = index.value + dir;
+      final from = index.value;
+      var i = from + dir;
       while (i >= 0 && i < _steps.length) {
         final id = _steps[i].anchorId;
         if (await waitForAnchor(id, timeout: const Duration(seconds: 2))) {
           await _reveal(id);
           index.value = i;
+          Analytics.tourAction(_tab, from, dir > 0 ? 'next' : 'previous');
+          Analytics.tourStepView(_tab, i);
           return;
         }
         i += dir;
       }
-      if (dir > 0) await _end();
+      if (dir > 0) {
+        Analytics.tourAction(_tab, from, 'done');
+        await _end();
+      }
     } finally {
       _moving = false;
     }
@@ -129,11 +146,14 @@ class TourController extends GetxController {
   }
 
   /// Kết thúc (xong hoặc bỏ qua) tour của tab hiện tại.
-  Future<void> finish() => _end();
+  Future<void> finish() {
+    if (active.value) Analytics.tourAction(_tab, index.value, 'close');
+    return _end();
+  }
 
   /// Xem lại hướng dẫn: xóa cờ đã xem của mọi tab.
   Future<void> resetAll() async {
-    for (var t = 0; t < 4; t++) {
+    for (var t = 0; t < tourGroupCount; t++) {
       await PrefStore.remove(seenKey(t));
     }
   }

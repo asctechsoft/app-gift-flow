@@ -7,6 +7,9 @@ import { InitSchema1730000000000 } from './migrations/1730000000000-init-schema'
 import { AddGiftSide1730000000001 } from './migrations/1730000000001-add-gift-side';
 import { AddPlanning1730000000002 } from './migrations/1730000000002-add-planning';
 import { AddInvitations1730000000003 } from './migrations/1730000000003-add-invitations';
+import { QuotaKind1730000000004 } from './migrations/1730000000004-quota-kind';
+import { PlayBilling1730000000005 } from './migrations/1730000000005-play-billing';
+import { AddCurrency1730000000006 } from './migrations/1730000000006-add-currency';
 import { SnakeNamingStrategy } from './snake-naming.strategy';
 
 /**
@@ -24,7 +27,7 @@ export function buildDataSourceOptions(cfg: AppConfig): DataSourceOptions {
       ...common,
       type: 'postgres',
       url: cfg.databaseUrl,
-      migrations: [InitSchema1730000000000, AddGiftSide1730000000001, AddPlanning1730000000002, AddInvitations1730000000003],
+      migrations: [InitSchema1730000000000, AddGiftSide1730000000001, AddPlanning1730000000002, AddInvitations1730000000003, QuotaKind1730000000004, PlayBilling1730000000005, AddCurrency1730000000006],
       migrationsRun: true,
       synchronize: false,
     };

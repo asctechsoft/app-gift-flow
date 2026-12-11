@@ -1,4 +1,4 @@
-# GiftFlow AI – Backend (NestJS)
+# Gift Voice – Backend (NestJS)
 
 API v1 cho app Flutter `app-gift-flow`. Stack: NestJS 11 · TypeORM · PostgreSQL (prod) / sql.js (dev, không cần cài DB) · JWT guest auth · STT + LLM qua nhà cung cấp thuê ngoài (có provider **mock** chạy ngay không cần key).
 

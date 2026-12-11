@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-
 import '../values/app_colors.dart';
 import 'tour_controller.dart';
 import 'tour_steps.dart';
@@ -58,8 +57,28 @@ class _TourStepViewState extends State<_TourStepView>
     duration: const Duration(milliseconds: 1800),
   )..repeat();
 
+  /// Vị trí điểm neo ở lần dựng gần nhất. Layout có thể đổi SAU khi tour bắt đầu (vd. banner quảng cáo
+  /// load xong đẩy nội dung lên) -> đo lại mỗi khung hình và dựng lại khi lệch, để khung sáng/bong bóng
+  /// luôn bám đúng nút và không bị quảng cáo đè.
+  Rect? _lastTarget;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulse.addListener(_remeasure);
+  }
+
+  void _remeasure() {
+    if (!mounted) return;
+    final c = widget.controller;
+    if (!c.active.value) return;
+    final r = c.anchorRect(c.step.anchorId);
+    if (r != null && r != _lastTarget) setState(() {});
+  }
+
   @override
   void dispose() {
+    _pulse.removeListener(_remeasure);
     _pulse.dispose();
     super.dispose();
   }
@@ -69,6 +88,7 @@ class _TourStepViewState extends State<_TourStepView>
     final controller = widget.controller;
     final step = controller.step;
     final target = controller.anchorRect(step.anchorId);
+    _lastTarget = target;
     final size = MediaQuery.of(context).size;
 
     if (target == null) {
@@ -222,14 +242,16 @@ class _TourStepViewState extends State<_TourStepView>
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            '${controller.index.value + 1}/${controller.count}',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.7),
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+          // Tour chỉ có một bước thì "1/1" vô nghĩa -> ẩn.
+          if (controller.count > 1)
+            Text(
+              '${controller.index.value + 1}/${controller.count}',
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.7),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
           const SizedBox(height: 10),
           Row(
             mainAxisAlignment: controller.isFirst

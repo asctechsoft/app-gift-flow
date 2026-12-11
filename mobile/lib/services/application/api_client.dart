@@ -36,7 +36,7 @@ class NetworkException implements Exception {
   String toString() => 'NetworkException($message)';
 }
 
-/// HTTP client tới backend GiftFlow. Quản lý guest-auth + refresh token,
+/// HTTP client tới backend Gift Voice. Quản lý guest-auth + refresh token,
 /// gắn `x-correlation-id` cho mọi request.
 class ApiClient {
   ApiClient({http.Client? client, FlutterSecureStorage? storage})
@@ -233,6 +233,15 @@ class ApiClient {
 
   Future<Map<String, dynamic>> me() => _send('GET', '/v1/me');
 
+  /// Báo gói cho server (chỉ dùng cho bản dev/test khi chưa mua thật; server phải bật DEMO_PLAN_ENABLED).
+  Future<void> setPlan(String plan) async {
+    await _send('PUT', '/v1/me/plan', body: {'plan': plan});
+  }
+
+  /// Gửi purchase token Google Play để server xác minh + cấp gói; trả hồ sơ /me mới.
+  Future<Map<String, dynamic>> verifyPurchase(String productId, String purchaseToken) =>
+      _send('POST', '/v1/billing/verify', body: {'product_id': productId, 'purchase_token': purchaseToken});
+
   /// Đổi Google ID token lấy phiên đăng nhập. Gửi kèm token guest hiện tại để
   /// backend gộp dữ liệu guest vào tài khoản Google. Trả tên hiển thị (nếu có).
   /// [merge] false: chỉ đăng nhập, dùng dữ liệu của tài khoản (không gộp dữ liệu khách trên máy).
@@ -284,11 +293,17 @@ class ApiClient {
     required String eventId,
     required String requestId,
     required String text,
+    String? locale,
   }) async {
     final j = await _send(
       'POST',
       '/v1/ai/parse-gift',
-      body: {'event_id': eventId, 'request_id': requestId, 'text': text},
+      body: {
+        'event_id': eventId,
+        'request_id': requestId,
+        'text': text,
+        'locale': ?locale,
+      },
     );
     return ParsedGift.fromJson(j);
   }

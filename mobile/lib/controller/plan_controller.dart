@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../models/data_models/plan_models.dart';
 import '../repository/plan_repository.dart';
 import '../services/application/sync_service.dart';
+import '../utils/analytics.dart';
 import 'event_controller.dart';
 
 /// Kế hoạch của MỘT sự kiện đang mở: khoản chi (ngân sách) + khách mời dự kiến.
@@ -94,6 +95,7 @@ class PlanController extends GetxController {
     if (id == null) return;
     await _events.setBudget(id, (v == null || v <= 0) ? null : v);
     await reload();
+    Analytics.planBudgetSet();
   }
 
   PlanItem newItem({
@@ -118,6 +120,7 @@ class PlanController extends GetxController {
   );
 
   Future<void> saveItem(PlanItem i) async {
+    final isNew = !items.any((x) => x.id == i.id);
     final fixed = i.copyWith(
       status: PayStatus.derive(i.plannedVnd, i.paidVnd),
       vendor: _clean(i.vendor),
@@ -125,11 +128,13 @@ class PlanController extends GetxController {
     );
     await _repo.saveItem(fixed);
     _changed();
+    Analytics.planItemSave(isNew: isNew);
   }
 
   Future<void> deleteItem(String id) async {
     await _repo.deleteItem(id);
     _changed();
+    Analytics.planItemDelete();
   }
 
   Future<void> undoDeleteItem(String id) async {
@@ -154,6 +159,7 @@ class PlanController extends GetxController {
     if (add.isEmpty) return 0;
     await _repo.saveItems(add);
     _changed();
+    Analytics.planTemplateApply();
     return add.length;
   }
 
@@ -180,6 +186,7 @@ class PlanController extends GetxController {
   );
 
   Future<void> saveGuest(PlanGuest g) async {
+    final isNew = !(await _repo.guests(g.eventId)).any((x) => x.id == g.id);
     await _repo.saveGuest(
       g.copyWith(
         name: g.name.trim(),
@@ -190,17 +197,20 @@ class PlanController extends GetxController {
       ),
     );
     _changed();
+    Analytics.planGuestSave(isNew: isNew);
   }
 
   Future<void> setInviteStatus(PlanGuest g, String status) async {
     if (g.inviteStatus == status) return;
     await _repo.saveGuest(g.copyWith(inviteStatus: status));
     _changed();
+    Analytics.planGuestStatus(status);
   }
 
   Future<void> deleteGuest(String id) async {
     await _repo.deleteGuest(id);
     _changed();
+    Analytics.planGuestDelete();
   }
 
   Future<void> undoDeleteGuest(String id) async {
@@ -233,6 +243,7 @@ class PlanController extends GetxController {
     if (add.isEmpty) return 0;
     await _repo.saveGuests(add);
     _changed();
+    Analytics.planGuestsBulkAdd(add.length);
     return add.length;
   }
 

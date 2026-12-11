@@ -2,7 +2,7 @@
 class Schema {
   Schema._();
 
-  static const int version = 4;
+  static const int version = 5;
 
   static const String createEvents = '''
 CREATE TABLE events (
@@ -13,6 +13,7 @@ CREATE TABLE events (
   location TEXT,
   status TEXT NOT NULL DEFAULT 'active',
   budget_vnd INTEGER,
+  currency TEXT NOT NULL DEFAULT 'VND',
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   deleted_at INTEGER,
@@ -118,6 +119,7 @@ CREATE TABLE invitations (
   location TEXT,
   planned_vnd INTEGER NOT NULL DEFAULT 0,
   given_vnd INTEGER NOT NULL DEFAULT 0,
+  currency TEXT NOT NULL DEFAULT 'VND',
   status TEXT NOT NULL DEFAULT 'upcoming',
   note TEXT,
   search_key TEXT NOT NULL DEFAULT '',
@@ -129,6 +131,12 @@ CREATE TABLE invitations (
 
   static const String idxInvitations =
       'CREATE INDEX idx_invitations_date ON invitations(event_date)';
+
+  /// v5: đa tiền tệ (F-17) - mỗi sự kiện / lời mời một tiền; dữ liệu cũ là VND.
+  static const String migrateV5EventCurrency =
+      "ALTER TABLE events ADD COLUMN currency TEXT NOT NULL DEFAULT 'VND'";
+  static const String migrateV5InvitationCurrency =
+      "ALTER TABLE invitations ADD COLUMN currency TEXT NOT NULL DEFAULT 'VND'";
 
   static const String idxOutboxEntity =
       'CREATE UNIQUE INDEX idx_outbox_entity ON outbox(entity, entity_id)';

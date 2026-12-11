@@ -1,4 +1,4 @@
-# GiftFlow AI
+# Gift Voice
 
 Monorepo: `mobile/` (Flutter app) + `backend/` (NestJS API).
 

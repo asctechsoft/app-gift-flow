@@ -1,13 +1,16 @@
+import 'package:dsp_base/dsp_base.dart' show DspAdsConfig;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:video_player/video_player.dart';
 
-import '../../controller/event_controller.dart';
+import '../../configs/ads_config.dart';
 import '../../controller/settings_controller.dart';
+import '../../utils/analytics.dart';
 import '../../values/app_assets.dart';
 import '../../values/app_colors.dart';
 import '../../values/route_name.dart';
 import '../common_components/components.dart';
+import '../common_components/lang_native_ad.dart';
+import '../common_components/video_bg.dart';
 
 /// S01-S03 - 3 trang onboarding (video nền + chữ bên dưới). Không xin quyền micro ở đây.
 class OnboardingScreen extends StatefulWidget {
@@ -21,6 +24,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _pc = PageController();
   int _page = 0;
 
+  /// Native ad đáy trang cuối đang chiếm chỗ (đã tải xong) -> nội dung bỏ đệm đáy hệ thống.
+  bool _adShown = false;
+
   static const _pages = [
     (AppAssets.onboarding1, 'onb1_title', 'onb1_desc'),
     (AppAssets.onboarding2, 'onb2_title', 'onb2_desc'),
@@ -28,21 +34,35 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    Analytics.onboardingView(1);
+    // Tải trước native ad của trang 3 trong lúc người dùng xem trang 1-2 để vào trang 3 là hiện ngay.
+    LangNativeAdPreloader.start(
+      adUnitId: AdsConfig.onboardingNativeAdUnitId,
+      factoryId: AdsConfig.langNativeAdFactoryId,
+    );
+  }
+
+  @override
   void dispose() {
     _pc.dispose();
     super.dispose();
   }
 
+  /// Xong onboarding: sang thẳng màn Premium -> (đóng; có native toàn màn hình FSN_open) -> Đăng nhập -> Home.
   Future<void> _finish() async {
+    Analytics.onboardingComplete();
     await Get.find<SettingsController>().markOnboardingSeen();
-    if (Get.find<EventController>().events.isEmpty) {
-      Get.offAllNamed(RouteName.eventEdit, arguments: {'first': true});
-    } else {
-      Get.offAllNamed(RouteName.shell);
-    }
+    if (!mounted) return;
+    Get.offAllNamed(
+      RouteName.premium,
+      arguments: {'next': RouteName.login, 'source': 'onboarding'},
+    );
   }
 
   void _next() {
+    Analytics.onboardingNext(_page + 1);
     if (_page >= _pages.length - 1) {
       _finish();
     } else {
@@ -53,207 +73,231 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
+  // Video nền sáng (tím nhạt) => chữ đậm cố định, không theo theme tối.
+  // Màu nền khớp viền dưới của video (tím nhạt) để phần dưới video liền mạch.
+  static const _bg = Color(0xFFF0EAFB);
+  static const _ink = Color(0xFF1F1A33);
+  static const _inkSoft = Color(0xFF5B5675);
+
+  Widget _dots() => Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (var i = 0; i < _pages.length; i++)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              width: i == _page ? 20 : 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: i == _page
+                    ? AppColors.primary
+                    : AppColors.primary.withValues(alpha: 0.25),
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+        ],
+      );
+
   @override
   Widget build(BuildContext context) {
     final last = _page == _pages.length - 1;
-    return GradientScaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: PageView.builder(
-                controller: _pc,
-                itemCount: _pages.length,
-                onPageChanged: (i) => setState(() => _page = i),
-                itemBuilder: (_, i) {
-                  final p = _pages[i];
-                  return Column(
-                    children: [
-                      // Video nền (9:16) ở phần trên, nút Bỏ qua nổi góc phải.
-                      Expanded(
-                        flex: 6,
-                        child: Stack(
-                          fit: StackFit.expand,
+    final mq = MediaQuery.of(context);
+    final showAd = last;
+    // Có quảng cáo sát đáy thì nội dung phía trên không cần chừa thanh điều hướng nữa.
+    // Trang cuối có ads (bật) thì dùng bố cục 1 hàng NGAY từ đầu, không đợi ad tải xong mới đổi kiểu
+    // (tránh nháy bố cục cũ rồi mới nhảy sang mới). Ad chưa/không hiện thì chỉ còn đệm đáy hệ thống.
+    final compact = showAd && !DspAdsConfig.isHideAd;
+    final pad =
+        (compact && _adShown) ? mq.padding.copyWith(bottom: 0) : mq.padding;
+    return Scaffold(
+      backgroundColor: _bg,
+      body: Column(
+        children: [
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Mỗi trang: video phủ toàn màn hình + chữ nằm đè lên phần trống phía dưới.
+                PageView.builder(
+                  controller: _pc,
+                  itemCount: _pages.length,
+                  onPageChanged: (i) {
+                    setState(() => _page = i);
+                    Analytics.onboardingView(i + 1);
+                  },
+                  itemBuilder: (_, i) {
+                    final p = _pages[i];
+                    return Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        VideoBg(
+                          asset: p.$1,
+                          active: i == _page,
+                          fadeColor: _bg,
+                          topOffset: pad.top + 28,
+                        ),
+                        Positioned(
+                          left: 28,
+                          right: 28,
+                          bottom: pad.bottom + (compact ? 96 : 128),
+                          child: _PageText(
+                            active: i == _page,
+                            title: p.$2.tr,
+                            desc: p.$3.tr,
+                            titleColor: _ink,
+                            descColor: _inkSoft,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+                Positioned(
+                  left: 32,
+                  right: 32,
+                  bottom: compact ? pad.bottom + 20 : pad.bottom + 24,
+                  child: compact
+                      // Gọn 1 hàng: 3 chấm (25%) + nút Bắt đầu (75%), để chữ phía trên không bị đè.
+                      ? Row(
                           children: [
-                            _VideoBg(asset: p.$1, active: i == _page),
-                            SafeArea(
-                              bottom: false,
-                              child: Align(
-                                alignment: Alignment.topRight,
-                                child: AnimatedOpacity(
-                                  opacity: last ? 0 : 1,
-                                  duration: const Duration(milliseconds: 200),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(10),
-                                    child: Material(
-                                      color: Colors.black.withValues(alpha: 0.35),
-                                      borderRadius: BorderRadius.circular(20),
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(20),
-                                        onTap: last ? null : _finish,
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 16,
-                                            vertical: 8,
-                                          ),
-                                          child: Text(
-                                            'skip'.tr,
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                            Expanded(flex: 1, child: Center(child: _dots())),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              flex: 3,
+                              child: PrimaryButton(
+                                label: last ? 'start'.tr : 'next'.tr,
+                                onPressed: _next,
+                              ),
+                            ),
+                          ],
+                        )
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _dots(),
+                            const SizedBox(height: 16),
+                            SizedBox(
+                              width: double.infinity,
+                              child: PrimaryButton(
+                                label: last ? 'start'.tr : 'next'.tr,
+                                onPressed: _next,
                               ),
                             ),
                           ],
                         ),
-                      ),
-                      // Tiêu đề + mô tả ở khoảng trống phía dưới video.
-                      Expanded(
-                        flex: 4,
-                        child: Center(
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.symmetric(horizontal: 28),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  p.$2.tr,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1.25,
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  p.$3.tr,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    height: 1.45,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 0; i < _pages.length; i++)
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    width: i == _page ? 22 : 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: i == _page ? AppColors.primary : AppColors.border,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
+                ),
               ],
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(32, 16, 32, 24),
-              child: SizedBox(
-                width: double.infinity,
-                child: PrimaryButton(
-                  label: last ? 'start'.tr : 'next'.tr,
-                  onPressed: _next,
-                ),
-              ),
+          ),
+          // Trang cuối: native ad sát đáy (như màn chọn ngôn ngữ). Chưa tải xong thì không chiếm chỗ.
+          if (showAd)
+            LangNativeAd(
+              adUnitId: AdsConfig.onboardingNativeAdUnitId,
+              factoryId: AdsConfig.langNativeAdFactoryId,
+              onVisibleChanged: (v) {
+                if (mounted && _adShown != v) setState(() => _adShown = v);
+              },
             ),
-          ],
-        ),
+        ],
       ),
     );
   }
 }
 
-/// Video nền lặp, tắt tiếng; chỉ phát khi trang đang hiển thị.
-class _VideoBg extends StatefulWidget {
-  const _VideoBg({required this.asset, required this.active});
-  final String asset;
+/// Chữ của một trang onboarding: khi trang được chọn thì tiêu đề hiện dần (mờ -> rõ, trượt nhẹ lên),
+/// xong mới tới phần mô tả. Rời trang thì về trạng thái ẩn để vào lại sẽ chạy lại hiệu ứng.
+class _PageText extends StatefulWidget {
+  const _PageText({
+    required this.active,
+    required this.title,
+    required this.desc,
+    required this.titleColor,
+    required this.descColor,
+  });
+
   final bool active;
+  final String title;
+  final String desc;
+  final Color titleColor;
+  final Color descColor;
 
   @override
-  State<_VideoBg> createState() => _VideoBgState();
+  State<_PageText> createState() => _PageTextState();
 }
 
-class _VideoBgState extends State<_VideoBg> {
-  VideoPlayerController? _c;
-  bool _ready = false;
+class _PageTextState extends State<_PageText>
+    with SingleTickerProviderStateMixin {
+  // Tổng 1100ms: tiêu đề 0-500ms, mô tả 450-1000ms (bắt đầu ngay khi tiêu đề gần xong).
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1100));
+  late final Animation<double> _title = CurvedAnimation(
+      parent: _c, curve: const Interval(0, 0.46, curve: Curves.easeOutCubic));
+  late final Animation<double> _desc = CurvedAnimation(
+      parent: _c,
+      curve: const Interval(0.41, 0.92, curve: Curves.easeOutCubic));
 
   @override
   void initState() {
     super.initState();
-    _init();
-  }
-
-  Future<void> _init() async {
-    final c = VideoPlayerController.asset(
-      widget.asset,
-      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-    );
-    _c = c;
-    try {
-      await c.initialize();
-      await c.setLooping(true);
-      await c.setVolume(0);
-      if (!mounted) return;
-      setState(() => _ready = true);
-      if (widget.active) c.play();
-    } catch (_) {
-      // Không phát được video: giữ nền gradient, không chặn onboarding.
-    }
+    if (widget.active) _c.forward();
   }
 
   @override
-  void didUpdateWidget(_VideoBg old) {
+  void didUpdateWidget(covariant _PageText old) {
     super.didUpdateWidget(old);
-    final c = _c;
-    if (c == null || !_ready) return;
     if (widget.active && !old.active) {
-      c.seekTo(Duration.zero);
-      c.play();
+      _c.forward(from: 0);
     } else if (!widget.active && old.active) {
-      c.pause();
+      _c.value = 0;
     }
   }
 
   @override
   void dispose() {
-    _c?.dispose();
+    _c.dispose();
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final c = _c;
-    if (!_ready || c == null) return const SizedBox.shrink();
-    return ClipRect(
-      child: FittedBox(
-        fit: BoxFit.cover,
-        child: SizedBox(
-          width: c.value.size.width,
-          height: c.value.size.height,
-          child: VideoPlayer(c),
+  Widget _reveal(Animation<double> a, double dy, Widget child) =>
+      AnimatedBuilder(
+        animation: a,
+        builder: (_, w) => Opacity(
+          opacity: a.value,
+          child: Transform.translate(
+              offset: Offset(0, dy * (1 - a.value)), child: w),
         ),
-      ),
-    );
-  }
+        child: child,
+      );
+
+  @override
+  Widget build(BuildContext context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _reveal(
+            _title,
+            18,
+            Text(
+              widget.title,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  height: 1.25,
+                  color: widget.titleColor),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _reveal(
+            _desc,
+            14,
+            Text(
+              widget.desc,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 16, height: 1.45, color: widget.descColor),
+            ),
+          ),
+        ],
+      );
 }

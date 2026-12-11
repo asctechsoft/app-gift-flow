@@ -20,6 +20,10 @@ export class User {
   @Column({ type: 'varchar', length: 128 }) providerUserId: string;
   @Column({ type: 'varchar', length: 100, nullable: true }) displayName: string | null;
   @Column({ type: 'varchar', length: 20, default: 'free' }) plan: string;
+  /** Hết hạn gói trả phí (từ xác minh Google Play); null = không có hạn (free / demo). Quá hạn -> coi như free. */
+  @Column({ type: Date, nullable: true }) planExpiresAt: Date | null;
+  /** Purchase token Google Play gần nhất (chống 1 token dùng cho nhiều tài khoản). */
+  @Column({ type: 'varchar', length: 256, nullable: true }) playPurchaseToken: string | null;
   @CreateDateColumn() createdAt: Date;
 }
 
@@ -45,6 +49,8 @@ export class GiftEvent {
   @Column({ type: 'varchar', length: 20, default: 'active' }) status: string;
   /** Tổng ngân sách dự kiến của kế hoạch sự kiện (VND), null = chưa đặt. */
   @Column({ type: 'integer', nullable: true }) budgetVnd: number | null;
+  /** Tiền tệ của sự kiện (ISO 4217); mọi số tiền `*_vnd` của sự kiện tính theo tiền này (F-17). */
+  @Column({ type: 'varchar', length: 3, default: 'VND' }) currency: string;
   @Column({ type: Date }) createdAt: Date;
   @Column({ type: Date }) updatedAt: Date;
   @Column({ type: Date, nullable: true }) deletedAt: Date | null;
@@ -109,12 +115,14 @@ export class AuditLog {
 }
 
 @Entity('usage_quotas')
-@Index('uq_quota_owner_period', ['ownerId', 'period'], { unique: true })
+@Index('uq_quota_owner_period_kind', ['ownerId', 'period', 'kind'], { unique: true })
 export class UsageQuota {
   @PrimaryGeneratedColumn('uuid') id: string;
   @Column({ type: 'varchar', length: 36 }) ownerId: string;
-  /** YYYY-MM */
+  /** Kỳ: D+yymmdd (quota AI theo ngày / trần toàn hệ thống); dòng cũ dạng YYYY-MM. */
   @Column({ type: 'varchar', length: 7 }) period: string;
+  /** photo | voice (quota theo gói) | ai (trần toàn hệ thống theo ngày). */
+  @Column({ type: 'varchar', length: 10, default: 'ai' }) kind: string;
   @Column({ type: 'integer' }) quotaLimit: number;
   @Column({ type: 'integer', default: 0 }) used: number;
 }
@@ -198,6 +206,8 @@ export class Invitation {
   @Column({ type: 'integer', default: 0 }) plannedVnd: number;
   /** Đã mừng thực tế (VND). */
   @Column({ type: 'integer', default: 0 }) givenVnd: number;
+  /** Tiền tệ của khoản mừng (ISO 4217, F-17). */
+  @Column({ type: 'varchar', length: 3, default: 'VND' }) currency: string;
   /** upcoming | attended | skipped */
   @Column({ type: 'varchar', length: 12, default: 'upcoming' }) status: string;
   @Column({ type: 'varchar', length: 1000, nullable: true }) note: string | null;

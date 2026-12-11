@@ -17,6 +17,7 @@ import {
   VoiceJob,
 } from '../../database/entities';
 import { GoogleTokenVerifier } from './google-verifier';
+import { normalizePlan } from '../quotas/plan-limits';
 import { QuotasService } from '../quotas/quotas.service';
 
 export interface TokenPair {
@@ -104,7 +105,11 @@ export class AuthService {
     }
     if (merge && guestUserId && guestUserId !== user.id) {
       const guest = await this.users.findOne({ where: { id: guestUserId, authProvider: 'guest' } });
-      if (guest) await this.mergeGuest(guest.id, user.id);
+      if (guest) {
+        await this.mergeGuest(guest.id, user.id);
+        // Dùng thử Free tính từ lúc tạo tài khoản SỚM NHẤT: đăng nhập Google không làm mới 20 ngày.
+        if (guest.createdAt < user.createdAt) await this.users.update({ id: user.id }, { createdAt: guest.createdAt });
+      }
     }
     return { ...(await this.issue(user.id)), display_name: user.displayName };
   }
@@ -172,8 +177,25 @@ export class AuthService {
   async me(userId: string) {
     const user = await this.users.findOne({ where: { id: userId } });
     if (!user) throw new AppError(401, 'unauthorized', 'Tài khoản không tồn tại');
-    const quota = await this.quotas.snapshot(userId);
-    return { id: user.id, display_name: user.displayName, plan: user.plan, quota };
+    const o = await this.quotas.overview(userId);
+    // `quota` giữ tương thích bản app cũ: lượt voice AI (nay tính theo ngày). `trial_*`: dùng thử 20 ngày của gói Free.
+    return {
+      id: user.id,
+      display_name: user.displayName,
+      plan: o.plan,
+      plan_expires_at: user.planExpiresAt?.toISOString() ?? null,
+      trial_ends_at: o.trialEndsAt?.toISOString() ?? null,
+      trial_expired: o.trialExpired,
+      quota: { period: o.period, ...o.limits.ai_voice },
+      limits: o.limits,
+    };
+  }
+
+  /** BR-46/47: app đặt gói (demo). Tắt bằng DEMO_PLAN_ENABLED=false khi đã xác minh Google Play. */
+  async setPlan(userId: string, plan: string) {
+    if (!this.cfg.demoPlanEnabled) throw new AppError(403, 'plan_change_disabled', 'Đổi gói chỉ qua xác minh thanh toán');
+    await this.users.update({ id: userId }, { plan: normalizePlan(plan) });
+    return this.me(userId);
   }
 
   private async issue(userId: string): Promise<TokenPair> {

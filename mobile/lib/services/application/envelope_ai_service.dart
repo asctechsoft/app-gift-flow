@@ -46,11 +46,13 @@ class EnvelopeAiResult {
       if (e is Map) {
         final n = clean(e['name']);
         if (n != null) {
-          names.add(EnvelopeName(n, ((e['confidence'] as num?) ?? 0).toDouble()));
+          names.add(
+              EnvelopeName(n, ((e['confidence'] as num?) ?? 0).toDouble()));
         }
       }
     }
-    final best = clean(j['best_name']) ?? (names.isEmpty ? null : names.first.name);
+    final best =
+        clean(j['best_name']) ?? (names.isEmpty ? null : names.first.name);
     return EnvelopeAiResult(
       names: names,
       bestName: best,
@@ -61,7 +63,8 @@ class EnvelopeAiResult {
 }
 
 class _PrepareArgs {
-  _PrepareArgs(this.bytes, this.quarterTurns, this.flip, this.maxEdge, this.quality);
+  _PrepareArgs(
+      this.bytes, this.quarterTurns, this.flip, this.maxEdge, this.quality);
   final Uint8List bytes;
   final int quarterTurns;
   final bool flip;
@@ -98,7 +101,8 @@ class EnvelopeAiService {
     int maxEdge = 1280,
     int quality = 82,
   }) =>
-      compute(_prepareSync, _PrepareArgs(bytes, quarterTurns, flip, maxEdge, quality));
+      compute(_prepareSync,
+          _PrepareArgs(bytes, quarterTurns, flip, maxEdge, quality));
 
   Future<EnvelopeAiResult> read(Uint8List jpeg) async {
     final j = await _api.readEnvelope(imageBase64: base64Encode(jpeg));

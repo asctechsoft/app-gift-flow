@@ -1,11 +1,11 @@
-import { Body, Controller, Get, Headers, HttpCode, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Post, Put, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { JwtService } from '@nestjs/jwt';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AppCheckGuard } from '../app-check/app-check.guard';
 import { AuthService } from './auth.service';
-import { GoogleAuthDto, GoogleLoginDto, GuestAuthDto, RefreshDto } from './auth.dto';
+import { GoogleAuthDto, GoogleLoginDto, GuestAuthDto, RefreshDto, SetPlanDto } from './auth.dto';
 import { AuthUser, CurrentUser, JwtAuthGuard } from './jwt-auth.guard';
 
 @ApiTags('auth')
@@ -65,5 +65,12 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   me(@CurrentUser() user: AuthUser) {
     return this.auth.me(user.id);
+  }
+
+  @Put('me/plan')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  setPlan(@CurrentUser() user: AuthUser, @Body() dto: SetPlanDto) {
+    return this.auth.setPlan(user.id, dto.plan);
   }
 }

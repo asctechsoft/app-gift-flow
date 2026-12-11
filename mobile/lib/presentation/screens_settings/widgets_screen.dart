@@ -1,3 +1,4 @@
+import 'package:asc_common/asc_common.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -6,12 +7,13 @@ import 'package:get/get.dart';
 import '../../controller/settings_controller.dart';
 import '../../services/application/notification_service.dart';
 import '../../services/application/surface_updater.dart';
+import '../../utils/analytics.dart';
 import '../../utils/toast_utils.dart';
 import '../../values/app_colors.dart';
 import '../common_components/components.dart';
 
 /// Màn "Widget": chọn loại (đếm ngược / công việc / thống kê), chọn cỡ (nhỏ / vừa),
-/// xem trước và thêm ra màn hình chính. Cũng bật/tắt thông báo trạng thái cố định.
+/// xem trước; chạm vào widget xem trước để thêm ra màn hình chính. Cũng bật/tắt thông báo trạng thái cố định.
 class WidgetsScreen extends StatefulWidget {
   const WidgetsScreen({super.key});
 
@@ -36,6 +38,7 @@ class _WidgetsScreenState extends State<WidgetsScreen> {
   }
 
   Future<void> _pin() async {
+    Analytics.widgetPin(_kind.name);
     if (!Platform.isAndroid) {
       Toast.show('widget_manual'.tr);
       return;
@@ -92,8 +95,34 @@ class _WidgetsScreenState extends State<WidgetsScreen> {
                   const SizedBox(height: 16),
                   Text('widgets_preview'.tr, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                   const SizedBox(height: 8),
-                  SoftCard(
-                    child: Center(child: WidgetPreview(kind: _kind, size: _size)),
+                  // Chạm vào widget xem trước = thêm đúng widget (loại + cỡ đang chọn) ra màn hình chính.
+                  GestureDetector(
+                    onTap: _pin,
+                    behavior: HitTestBehavior.opaque,
+                    child: SoftCard(
+                      child: Stack(
+                        children: [
+                          Center(child: WidgetPreview(kind: _kind, size: _size)),
+                          Positioned(
+                            top: 0,
+                            right: 0,
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(color: AppColors.chip, shape: BoxShape.circle),
+                              child: Icon(Icons.add_to_home_screen_rounded, size: 18, color: AppColors.primary),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: Text(
+                      'widget_tap_add'.tr,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+                    ),
                   ),
                   const SizedBox(height: 16),
                   SoftCard(
@@ -127,14 +156,6 @@ class _WidgetsScreenState extends State<WidgetsScreen> {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: PrimaryButton(
-                label: 'widget_add'.tr,
-                icon: Icons.add_to_home_screen_rounded,
-                onPressed: _pin,
-              ),
-            ),
           ],
         ),
       ),
@@ -154,9 +175,12 @@ class _WidgetsScreenState extends State<WidgetsScreen> {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: sel ? AppColors.primary : AppColors.border, width: sel ? 1.6 : 1),
       ),
-      child: InkWell(
+      child: AppTouchable(pressedScale: 1, 
         borderRadius: BorderRadius.circular(18),
-        onTap: () => setState(() => _kind = k),
+        onTap: () {
+          if (_kind != k) Analytics.settingsSelect('widget_kind', k.name);
+          setState(() => _kind = k);
+        },
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Row(
@@ -197,9 +221,12 @@ class _WidgetsScreenState extends State<WidgetsScreen> {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: sel ? AppColors.primary : AppColors.border, width: sel ? 1.6 : 1),
       ),
-      child: InkWell(
+      child: AppTouchable(pressedScale: 1, 
         borderRadius: BorderRadius.circular(18),
-        onTap: () => setState(() => _size = z),
+        onTap: () {
+          if (_size != z) Analytics.settingsSelect('widget_size', z.name);
+          setState(() => _size = z);
+        },
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
           child: Column(

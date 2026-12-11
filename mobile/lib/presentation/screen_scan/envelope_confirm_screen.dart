@@ -1,15 +1,17 @@
+import 'package:asc_common/asc_common.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../configs/app_config.dart';
+import '../../configs/currency_config.dart';
 import '../../controller/envelope_scan_controller.dart';
 import '../../controller/event_controller.dart';
 import '../../controller/gift_controller.dart';
 import '../../models/ui_models/gift_status.dart';
 import '../../utils/money.dart';
 import '../../utils/scan_crop.dart';
+import '../../utils/analytics.dart';
 import '../../utils/toast_utils.dart';
 import '../../values/app_colors.dart';
 import '../../values/route_name.dart';
@@ -79,7 +81,7 @@ class _EnvelopeConfirmScreenState extends State<EnvelopeConfirmScreen> {
     final amount = Money.parse(_amount.text);
     setState(() {
       _nameErr = name.isEmpty ? 'err_name'.tr : null;
-      _amountErr = (amount != null && amount > AppConfig.maxAmountVnd) ? 'err_amount_max'.tr : null;
+      _amountErr = (amount != null && amount > CurrencyConfig.maxAmount(Money.current)) ? 'err_amount_max'.tr : null;
     });
     if (_nameErr != null || _amountErr != null) return;
     if (Get.find<EventController>().active.value == null) {
@@ -98,6 +100,7 @@ class _EnvelopeConfirmScreenState extends State<EnvelopeConfirmScreen> {
           );
           if (!keep) return;
         }
+        if (!await _gifts.ensureCapacity()) return;
         await _gifts.addManual(
           name: name,
           amount: amount,
@@ -105,9 +108,12 @@ class _EnvelopeConfirmScreenState extends State<EnvelopeConfirmScreen> {
           note: _note.text,
           warnings: dups.isNotEmpty ? const ['possible_duplicate'] : const [],
         );
+        Analytics.scanConfirm();
+        Analytics.giftAdd('scan');
         Toast.show('saved'.tr);
       } else {
         // Chưa có số tiền: lưu tên vào danh sách (chờ xác nhận) để nhập tiền sau.
+        if (!await _gifts.ensureCapacity()) return;
         await _gifts.addNameOnly(name: name, relationship: _rel, note: _note.text);
         Toast.show('scan_saved_pending'.tr);
       }
@@ -148,7 +154,10 @@ class _EnvelopeConfirmScreenState extends State<EnvelopeConfirmScreen> {
                   child: SecondaryButton(
                     label: 'scan_retake'.tr,
                     icon: Icons.photo_camera_outlined,
-                    onPressed: Get.back,
+                    onPressed: () {
+                      Analytics.buttonTap('scan', 'retake');
+                      Get.back();
+                    },
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -219,9 +228,14 @@ class _EnvelopeConfirmScreenState extends State<EnvelopeConfirmScreen> {
   });
 
   Widget _tools() {
-    Widget tool(IconData i, String label, VoidCallback onTap) => Expanded(
-      child: GestureDetector(
-        onTap: _scan.busy.value ? null : onTap,
+    Widget tool(IconData i, String slug, String label, VoidCallback onTap) => Expanded(
+      child: AppTouchable(borderRadius: BorderRadius.circular(14), 
+        onTap: _scan.busy.value
+            ? null
+            : () {
+                Analytics.buttonTap('scan', slug);
+                onTap();
+              },
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10),
           margin: const EdgeInsets.symmetric(horizontal: 4),
@@ -243,10 +257,10 @@ class _EnvelopeConfirmScreenState extends State<EnvelopeConfirmScreen> {
     return Obx(
       () => Row(
         children: [
-          tool(Icons.auto_awesome_rounded, 'scan_tool_read'.tr, _scan.process),
-          tool(Icons.rotate_right_rounded, 'scan_tool_rotate'.tr, _scan.rotate),
-          tool(Icons.flip_rounded, 'scan_tool_flip'.tr, _scan.flip),
-          tool(Icons.restart_alt_rounded, 'scan_tool_reset'.tr, _scan.resetTransforms),
+          tool(Icons.auto_awesome_rounded, 'tool_read', 'scan_tool_read'.tr, _scan.process),
+          tool(Icons.rotate_right_rounded, 'tool_rotate', 'scan_tool_rotate'.tr, _scan.rotate),
+          tool(Icons.flip_rounded, 'tool_flip', 'scan_tool_flip'.tr, _scan.flip),
+          tool(Icons.restart_alt_rounded, 'tool_reset', 'scan_tool_reset'.tr, _scan.resetTransforms),
         ],
       ),
     );
@@ -295,7 +309,10 @@ class _EnvelopeConfirmScreenState extends State<EnvelopeConfirmScreen> {
                 for (final n in r.names)
                   ActionChip(
                     label: Text(n.name),
-                    onPressed: () => setState(() => _name.text = n.name),
+                    onPressed: () {
+                      Analytics.buttonTap('scan', 'name_suggestion');
+                      setState(() => _name.text = n.name);
+                    },
                     backgroundColor: AppColors.chip,
                     side: BorderSide.none,
                     labelStyle: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600, fontSize: 13),

@@ -1,4 +1,4 @@
-# 04 - Data Model & APIs (GiftFlow AI)
+# 04 - Data Model & APIs (Gift Voice)
 
 Nguồn đã đối chiếu code: `backend/src/database/entities/index.ts`, `backend/src/database/migrations/*`, `backend/src/modules/**`, `backend/src/config/config.ts`, `backend/src/app.setup.ts`, `mobile/lib/services/storage/{schema,database_helper}.dart`, `mobile/lib/repository/outbox_repository.dart`, `mobile/lib/services/application/{sync_service,api_client}.dart`.
 
@@ -37,7 +37,7 @@ id uuid PK; owner_id; event_id; request_id varchar(36) NN; duration_ms integer d
 
 **audit_logs** (idx `idx_audit_actor`(actor_id, created_at)): id uuid; actor_id; entity_type varchar(30); entity_id varchar(36); action varchar(30); before_json/after_json text null (đã che PII: không lưu tên khách); created_at.
 
-**usage_quotas** (UNIQUE `uq_quota_owner_period`(owner_id, period)): id uuid; owner_id varchar(36); period varchar(7) (`YYYY-MM` cho user; `D`+yymmdd cho bản ghi toàn hệ thống với owner_id=`__global__`); quota_limit integer NN; used integer NN default 0.
+**usage_quotas** (UNIQUE `uq_quota_owner_period`(owner_id, period)): id uuid; owner_id varchar(36); period varchar(7) (`D`+yymmdd UTC cho user (quota AI theo ngày; dòng cũ dạng `YYYY-MM` không còn dùng); `D`+yymmdd cho bản ghi toàn hệ thống với owner_id=`__global__`); quota_limit integer NN; used integer NN default 0.
 
 **export_jobs** (idx `idx_export_owner`): id uuid PK (= tên file); owner_id; event_id; file_path varchar(300); file_name varchar(200); rows integer; confirmed_total integer; expires_at NN; created_at.
 
@@ -103,7 +103,7 @@ Không có `owner_id` local (DB một người dùng; `clearAll()` xoá toàn b�
 - **Validation**: global `ValidationPipe({whitelist:true, forbidNonWhitelisted:true, transform:true})` -> field lạ bị 400; lỗi trường trả `{code:'validation_error', message:'Dữ liệu không hợp lệ', details:[...]}`. Mọi `:id`/`:eventId` dùng `ParseUUIDPipe` (sai UUID -> 400).
 - **Body size**: JSON 100kb mặc định; `/v1/ai/read-envelope` 4mb (vượt -> 413 `payload_too_large`). Helmet bật, CORS chỉ theo `CORS_ORIGINS` (rỗng = tắt), `Cache-Control: no-store`.
 - **Rate limit** (`ThrottlerGuard` toàn cục, theo IP): mặc định `THROTTLE_LIMIT`=120 / `THROTTLE_TTL_SECONDS`=60. Override: `auth/guest` 10/60s (env `THROTTLE_GUEST_LIMIT`), `auth/google` & `auth/google/preview` & `auth/refresh` 20/60s, `voice/segments` 40/60s, `ai/parse-gift` 40/60s, `ai/read-envelope` 20/60s; `/health/*` bỏ qua. Vượt -> 429 `rate_limited`.
-- **Quota AI** (`QuotasService.reserve`, áp cho voice/segments, parse-gift, read-envelope): trừ nguyên tử theo tháng `QUOTA_LIMIT_PER_PERIOD`=300 -> hết: 429 `quota_exceeded`; trần AI toàn hệ thống/ngày `AI_GLOBAL_DAILY_LIMIT`=3000 (0=tắt) -> 429 `ai_capacity` (hoàn lại lượt user). Lỗi nhà cung cấp AI -> hoàn lượt (`release`) + 502 `provider_error`. Guest mới/IP/ngày `NEW_GUESTS_PER_IP_PER_DAY`=20 (RAM, 1 instance) -> 429 `too_many_new_accounts`.
+- **Quota AI** (`QuotasService.reserve`, áp cho voice/segments, parse-gift, read-envelope): trừ nguyên tử theo **ngày** và theo gói (BR-47: Free 15 voice + 5 ảnh, Basic 30 + 10, Pro voice không giới hạn + 30 ảnh) -> hết: 429 `quota_exceeded`; Free quá 20 ngày dùng thử -> 403 `trial_expired` (cả thêm phong bì lẫn AI); trần AI toàn hệ thống/ngày `AI_GLOBAL_DAILY_LIMIT`=3000 (0=tắt) -> 429 `ai_capacity` (hoàn lại lượt user). Lỗi nhà cung cấp AI -> hoàn lượt (`release`) + 502 `provider_error`. Guest mới/IP/ngày `NEW_GUESTS_PER_IP_PER_DAY`=20 (RAM, 1 instance) -> 429 `too_many_new_accounts`.
 - **Hình dạng lỗi**: `{code, message, request_id, details?}`; mapping mặc định theo status: 400 validation_error, 401 unauthorized, 403 forbidden, 404 not_found, 409 conflict, 413 payload_too_large, 415 unsupported_media_type, 422 unprocessable, 429 rate_limited, 502 provider_error, 503 unavailable; 5xx khác -> `internal_error` "Lỗi máy chủ". `AppError` ghi đè `code` cụ thể. Header phản hồi `x-request-id` (lấy từ `x-correlation-id` nếu khớp `^[A-Za-z0-9-]{8,64}$`).
 - **Timestamps** trong response: ISO-8601 UTC; trường tên snake_case. Danh sách: `{items:[...]}` (gifts thêm `next_cursor`).
 
@@ -114,7 +114,7 @@ Không có `owner_id` local (DB một người dùng; `clearAll()` xoá toàn b�
 | `POST /v1/auth/google` (200) | AppCheck; 20/min; Authorization (guest) tuỳ chọn | `{id_token: string 100..4000, merge?: boolean (mặc định true)}` | TokenPair + `display_name` | 400, 401 (id_token sai, từ GoogleTokenVerifier), 429 |
 | `POST /v1/auth/google/preview` (200) | AppCheck; 20/min; Authorization (guest) tuỳ chọn | `{id_token}` | `{account_exists, email, display_name, account:{events,gifts,plan_items,plan_guests,invitations}\|null, guest:{...}\|null, account_has_data, guest_has_data}` (không tạo/gộp) | như trên |
 | `POST /v1/auth/refresh` (200) | 20/min | `{refresh_token: string 20..200}` | TokenPair (xoay vòng: token cũ bị thu hồi) | 401 `unauthorized` (không có/hết hạn), 401 `token_reuse` (dùng lại -> thu hồi toàn bộ token của user) |
-| `GET /v1/me` | JWT | - | `{id, display_name, plan, quota:{period, limit, used}}` | 401 |
+| `GET /v1/me` | JWT | - | `{id, display_name, plan, plan_expires_at, trial_ends_at, trial_expired, quota:{period, limit, used}, limits:{max_gifts, ai_photo:{limit,used}, ai_voice:{limit,used}}}` (limit -1 = không giới hạn) | 401 |
 | `GET /health/live`, `GET /health/ready` | none, không throttle | - | `{status:'ok'}` | 503 `not_ready` (DB lỗi) |
 Swagger `/docs` + `/docs/openapi.json` chỉ khi `DOCS_ENABLED` (mặc định bật ngoài production).
 
@@ -219,3 +219,8 @@ Header mọi request: `content-type/accept: application/json`, `x-correlation-id
 3. App Check: mobile gắn `x-firebase-appcheck` mọi request, nhưng khi `enforce` và không có token, 401 `app_check_failed` ở route AI/guest khiến `_send` tưởng token hết hạn -> `_reauth()` + gửi lại thừa 1 lần trước khi báo lỗi (không phân biệt code `app_check_failed` với `unauthorized`).
 4. Restore không đối xứng: gifts lấy `include_deleted=true` (khôi phục tombstone), nhưng events/plan items/plan guests/invitations không kèm `include_deleted`; xoá mềm event không cascade con.
 5. Outbox: LWW dựa trên đồng hồ client; DELETE dùng đồng hồ server (`updated_at=now`) nên một PUT muộn có `updated_at` cũ hơn sẽ không hồi sinh bản đã xoá. Gift `PUT` không kiểm `event_closed` (khác `POST` create), bản ghi lỗi 4xx vĩnh viễn (vd 404 do event không thuộc owner, 400 `name_required`) bị thử lại tối đa 6 lần rồi nằm im trong outbox tới khi "Đồng bộ ngay" (`resetAttempts`).
+
+## F-17 - Đa tiền tệ / giọng nói theo ngôn ngữ (bổ sung)
+- Bảng `events`, `invitations`: cột `currency varchar(3) NOT NULL DEFAULT 'VND'` (migration `1730000000006-add-currency`; sqlite app schema v5). API sự kiện/lời mời nhận và trả `currency`.
+- `POST /v1/ai/parse-gift` và `POST /v1/voice/segments`: thêm trường tuỳ chọn `locale` (BCP-47, mặc định vi). Phản hồi `parse-gift` `data.currency` = tiền của sự kiện. Cảnh báo mới: `currency_mismatch` (không có tỷ giá), `currency_converted` (F-17b). Khi đã quy đổi, `data.fx` = {from,to,original_amount,rate,as_of,source: live|cache|static}; `voice/segments` trả `candidate.fx`. Cấu hình: `FX_API_URL`.
+- Kiểm tra số tiền khi tạo/sửa quà dùng trần theo tiền của sự kiện.

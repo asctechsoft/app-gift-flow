@@ -1,3 +1,4 @@
+import 'package:asc_common/asc_common.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import '../../models/ui_models/gift_status.dart';
 import '../../repository/gift_filter.dart';
 import '../../repository/gift_repository.dart';
 import '../../services/application/sync_service.dart';
+import '../../utils/analytics.dart';
 import '../../utils/date_fmt.dart';
 import '../../utils/money.dart';
 import '../../values/app_colors.dart';
@@ -22,6 +24,7 @@ import '../common_components/ui_kit.dart';
 import '../screen_gifts/gift_filter_sheet.dart';
 import '../screen_gifts/gifts_tab.dart';
 import '../screen_gifts/quick_entry_sheet.dart';
+import '../common_components/app_dialog.dart';
 import '../screen_plan/plan_entry_card.dart';
 import 'event_actions.dart';
 
@@ -69,6 +72,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       ),
       tag: tag,
     );
+    // Dùng ngay tiền của sự kiện này (setActive chạy bất đồng bộ nên chưa kịp cập nhật ngữ cảnh tiền).
+    final ev = events.events.firstWhereOrNull((e) => e.id == eventId);
+    if (ev != null) Money.current = ev.currency;
     // Mọi thao tác thêm bản ghi (nhập nhanh, giọng nói) sẽ vào sự kiện này.
     events.setActive(eventId);
     _w1 = ever(list.items, (_) => _extras());
@@ -101,6 +107,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       _trend = t;
       _today = today;
     });
+  }
+
+  static const _tabSlugs = ['overview', 'gifts', 'guests', 'stats'];
+
+  /// Đổi tab trong chi tiết sự kiện (chỉ gắn event khi tab thực sự đổi).
+  void _selectTab(int i) {
+    if (_tab != i) Analytics.eventDetailTab(_tabSlugs[i]);
+    setState(() => _tab = i);
   }
 
   GiftEvent? get _event =>
@@ -153,7 +167,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               Positioned(
                 right: 18,
                 bottom: 22,
-                child: AddFab(onTap: showAddMenu),
+                child: AddFab(onTap: () {
+                  Analytics.buttonTap('event_detail', 'add_fab');
+                  showAddMenu();
+                }),
               ),
             if (_tab == 2)
               Positioned(
@@ -163,7 +180,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   heroTag: 'ev_add_guest',
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
-                  onPressed: () => guardActiveEvent(() => showQuickEntry()),
+                  onPressed: () {
+                    Analytics.buttonTap('event_detail', 'add_guest');
+                    guardActiveEvent(() => showQuickEntry());
+                  },
                   icon: const Icon(Icons.person_add_alt_1_rounded),
                   label: Text('guest_add'.tr),
                 ),
@@ -196,6 +216,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             tooltip: 'more'.tr,
             icon: const Icon(Icons.more_vert_rounded),
             onPressed: () async {
+              Analytics.buttonTap('event_detail', 'menu');
               final deleted = await showEventMenu(events, e, withDetail: false);
               if (deleted) Get.back();
             },
@@ -249,7 +270,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             tooltip: 'edit'.tr,
             padding: EdgeInsets.zero,
             icon: const Icon(Icons.edit_outlined, color: AppColors.primary, size: 20),
-            onPressed: () => Get.toNamed(RouteName.eventEdit, arguments: {'id': eventId}),
+            onPressed: () {
+              Analytics.buttonTap('event_detail', 'edit');
+              Get.toNamed(RouteName.eventEdit, arguments: {'id': eventId});
+            },
           ),
         ),
       ],
@@ -269,8 +293,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           Expanded(
             child: Padding(
               padding: EdgeInsets.only(right: i == labels.length - 1 ? 0 : 6),
-              child: GestureDetector(
-                onTap: () => setState(() => _tab = i),
+              child: AppTouchable(borderRadius: BorderRadius.circular(22), 
+                onTap: () => _selectTab(i),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 160),
                   padding: const EdgeInsets.symmetric(vertical: 10),
@@ -403,7 +427,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       PlanEntryCard(eventId: eventId),
       const SizedBox(height: 12),
       SoftCard(
-        onTap: () => _setExpected(expected),
+        onTap: () {
+          Analytics.buttonTap('event_detail', 'set_expected');
+          _setExpected(expected);
+        },
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -411,7 +438,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               title: 'ev_progress'.tr,
               icon: Icons.flag_outlined,
               trailing: expected > 0 ? null : 'ev_progress_set'.tr,
-              onTrailing: () => _setExpected(expected),
+              onTrailing: () {
+                Analytics.buttonTap('event_detail', 'set_expected');
+                _setExpected(expected);
+              },
             ),
             const SizedBox(height: 10),
             if (expected > 0) ...[
@@ -459,7 +489,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               title: 'ev_recent'.tr,
               icon: Icons.history_rounded,
               trailing: 'see_all'.tr,
-              onTrailing: () => setState(() => _tab = 1),
+              onTrailing: () => _selectTab(1),
             ),
             const SizedBox(height: 6),
             Obx(() {
@@ -476,9 +506,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               return Column(
                 children: [
                   for (final r in items)
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => openGift(r.gift),
+                    AppTouchable(
+                      pressedScale: 1,
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => openGift(r.gift, source: 'detail'),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 7),
                         child: Row(
@@ -541,21 +572,19 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Future<void> _setExpected(int current) async {
     final ctl = TextEditingController(text: current > 0 ? '$current' : '');
     final n = await Get.dialog<int>(
-      AlertDialog(
-        title: Text('ev_progress_set_title'.tr),
-        content: TextField(
+      AppInputDialog(
+        title: 'ev_progress_set_title'.tr,
+        icon: Icons.mail_outline_rounded,
+        cancelLabel: 'cancel'.tr,
+        confirmLabel: 'save'.tr,
+        onConfirm: () => Get.back(result: int.tryParse(ctl.text.trim()) ?? 0),
+        child: DialogInputField(
           controller: ctl,
-          autofocus: true,
+          label: 'ev_progress_set'.tr,
+          labelIcon: Icons.mail_outline_rounded,
+          hint: 'ev_progress_set_hint'.tr,
           keyboardType: TextInputType.number,
-          decoration: InputDecoration(hintText: 'ev_progress_set_hint'.tr),
         ),
-        actions: [
-          TextButton(onPressed: Get.back, child: Text('cancel'.tr)),
-          TextButton(
-            onPressed: () => Get.back(result: int.tryParse(ctl.text.trim()) ?? 0),
-            child: Text('save'.tr),
-          ),
-        ],
       ),
     );
     if (n == null) return;
@@ -566,8 +595,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Widget _bottomActions(GiftEvent e) => Row(
     children: [
       Expanded(
-        child: GestureDetector(
-          onTap: () => guardActiveEvent(() => showQuickEntry()),
+        child: AppTouchable(borderRadius: BorderRadius.circular(16), 
+          onTap: () {
+            Analytics.buttonTap('event_detail', 'quick_entry');
+            guardActiveEvent(() => showQuickEntry());
+          },
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 14),
             decoration: BoxDecoration(
@@ -580,9 +612,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               children: [
                 const Icon(Icons.bolt_rounded, color: AppColors.primary, size: 20),
                 const SizedBox(width: 6),
-                Text(
-                  'quick_title'.tr,
-                  style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800),
+                Flexible(
+                  child: Text(
+                    'quick_title'.tr,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800),
+                  ),
                 ),
               ],
             ),
@@ -591,8 +627,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       ),
       const SizedBox(width: 12),
       Expanded(
-        child: GestureDetector(
-          onTap: () => guardActiveEvent(() => Get.toNamed(RouteName.recording)),
+        child: AppTouchable(borderRadius: BorderRadius.circular(16), 
+          onTap: () {
+            Analytics.buttonTap('event_detail', 'voice');
+            guardActiveEvent(() => Get.toNamed(RouteName.recording));
+          },
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 14),
             decoration: BoxDecoration(
@@ -611,9 +650,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               children: [
                 const Icon(Icons.mic_rounded, color: Colors.white, size: 20),
                 const SizedBox(width: 6),
-                Text(
-                  'ev_voice_btn'.tr,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+                Flexible(
+                  child: Text(
+                    'ev_voice_btn'.tr,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+                  ),
                 ),
               ],
             ),
@@ -635,7 +678,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               _debounce?.cancel();
               _debounce = Timer(
                 const Duration(milliseconds: 250),
-                () => list.setQuery(q),
+                () {
+                  if (q.trim().isNotEmpty) Analytics.giftSearch();
+                  list.setQuery(q);
+                },
               );
               setState(() {});
             },
@@ -658,8 +704,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         const SizedBox(width: 10),
         Obx(() {
           final n = list.filter.value.sheetActiveCount;
-          return GestureDetector(
-            onTap: () => showGiftFilterSheet(list),
+          return AppTouchable(borderRadius: BorderRadius.circular(16), 
+            onTap: () {
+              Analytics.buttonTap('event_detail', 'gift_filter');
+              showGiftFilterSheet(list);
+            },
             child: Container(
               width: 50,
               height: 50,
@@ -713,7 +762,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             title: list.filter.value.hasAny
                 ? 'gifts_no_result'.tr
                 : 'gifts_empty_title'.tr,
-            message: list.filter.value.hasAny ? null : 'gifts_empty_msg'.tr,
+            message: list.filter.value.hasAny ? null : 'gifts_empty_hint'.tr,
           ),
         );
       }
@@ -727,8 +776,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final pending = g.status != GiftStatus.confirmed;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: GestureDetector(
-        onTap: () => openGift(g),
+      child: AppTouchable(borderRadius: BorderRadius.circular(18), 
+        onTap: () => openGift(g, source: 'detail'),
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
@@ -819,8 +868,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           ),
         ),
         const SizedBox(width: 10),
-        GestureDetector(
-          onTap: () => setState(() => _tab = 1),
+        AppTouchable(borderRadius: BorderRadius.circular(16), 
+          onTap: () => _selectTab(1),
           child: Container(
             width: 50,
             height: 50,
@@ -851,11 +900,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     for (final g in _guests)
       Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: GestureDetector(
+        child: AppTouchable(borderRadius: BorderRadius.circular(18), 
           onTap: () {
             _search.text = g.name;
             list.setQuery(g.name);
-            setState(() => _tab = 1);
+            _selectTab(1);
           },
           child: Container(
             padding: const EdgeInsets.all(12),
@@ -1076,7 +1125,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       SecondaryButton(
         label: 'set_export'.tr,
         icon: Icons.file_download_outlined,
-        onPressed: () => Get.toNamed(RouteName.export),
+        onPressed: () {
+          Analytics.buttonTap('event_detail', 'export');
+          Get.toNamed(RouteName.export);
+        },
       ),
     ];
   }

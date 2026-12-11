@@ -1,3 +1,4 @@
+import 'package:asc_common/asc_common.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -187,7 +188,7 @@ class SectionTitle extends StatelessWidget {
         ),
       ),
       if (trailing != null)
-        GestureDetector(
+        AppTouchable(borderRadius: BorderRadius.circular(18), 
           onTap: onTrailing,
           child: Text(
             trailing!,
@@ -523,8 +524,8 @@ class AddFab extends StatelessWidget {
   Widget build(BuildContext context) => Material(
     color: Colors.transparent,
     shape: const CircleBorder(),
-    child: InkWell(
-      customBorder: const CircleBorder(),
+    child: AppTouchable(
+      borderRadius: BorderRadius.circular(60),
       onTap: onTap,
       child: Container(
         width: 58,

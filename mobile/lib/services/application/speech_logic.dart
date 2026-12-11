@@ -1,18 +1,62 @@
 /// Logic thuần Dart cho nhận dạng giọng nói trên máy (test được, không phụ thuộc plugin).
 library;
 
-/// Chọn locale tiếng Việt từ danh sách hệ thống hỗ trợ: ưu tiên `vi_VN`,
-/// sau đó bất kỳ `vi*`. Trả về `null` nếu máy không hỗ trợ tiếng Việt.
-String? pickVietnameseLocale(Iterable<String> ids) {
-  String norm(String id) => id.toLowerCase().replaceAll('-', '_');
-  String? anyVi;
-  for (final id in ids) {
-    final n = norm(id);
-    if (n == 'vi_vn') return id;
-    if (anyVi == null && (n == 'vi' || n.startsWith('vi_'))) anyVi = id;
+String _normId(String id) => id.toLowerCase().replaceAll('-', '_');
+
+/// Mã ngôn ngữ tương đương trong danh sách của hệ thống (Android cũ dùng `in` cho id;
+/// một số máy trả `cmn` cho tiếng Quan thoại).
+Set<String> _langAliases(String lang) {
+  switch (lang) {
+    case 'id':
+      return {'id', 'in'};
+    case 'zh':
+      return {'zh', 'cmn'};
+    default:
+      return {lang};
   }
-  return anyVi;
 }
+
+const Map<String, String> _defaultRegion = {
+  'vi': 'vn',
+  'en': 'us',
+  'ko': 'kr',
+  'ja': 'jp',
+  'zh': 'cn',
+  'cmn': 'cn',
+  'id': 'id',
+  'in': 'id',
+};
+
+/// Chọn locale nhận dạng giọng nói theo ngôn ngữ app (F-17): ưu tiên đúng `ngôn ngữ_quốc gia`
+/// (vd `zh_TW`), rồi vùng mặc định của ngôn ngữ (`ko_KR`), rồi bất kỳ locale cùng ngôn ngữ.
+/// Trả `null` nếu máy không hỗ trợ ngôn ngữ đó.
+String? pickSpeechLocale(Iterable<String> ids, String languageCode,
+    [String? country]) {
+  final langs = _langAliases(languageCode.toLowerCase());
+  final c = (country ?? '').toLowerCase();
+  String? sameLang;
+  String? defaultRegion;
+  for (final id in ids) {
+    final parts = _normId(id).split('_');
+    if (!langs.contains(parts.first)) continue;
+    final region = parts.length > 1 ? parts.last : '';
+    if (c.isNotEmpty && region == c) return id;
+    sameLang ??= id;
+    if (defaultRegion == null && region == _defaultRegion[parts.first])
+      defaultRegion = id;
+  }
+  return defaultRegion ?? sameLang;
+}
+
+/// Như [pickSpeechLocale] nhưng không có thì thử tiếng Anh (en_US); null nếu cả hai đều không có.
+String? pickSpeechLocaleWithFallback(Iterable<String> ids, String languageCode,
+        [String? country]) =>
+    pickSpeechLocale(ids, languageCode, country) ??
+    pickSpeechLocale(ids, 'en', 'US');
+
+/// Chọn locale tiếng Việt: ưu tiên `vi_VN`, sau đó bất kỳ `vi*`; `null` nếu máy không hỗ trợ.
+String? pickVietnameseLocale(Iterable<String> ids) =>
+    pickSpeechLocale(ids, 'vi', 'VN');
 
 /// Bộ đệm một LƯỢT nói (= một phong bì).
 ///
@@ -117,7 +161,9 @@ class TurnBuffer {
     final recent = _clock().difference(_lastSentAt) < dedupeWindow;
     if (recent &&
         _lastSent.isNotEmpty &&
-        (t == _lastSent || t.startsWith(_lastSent) || _lastSent.startsWith(t))) {
+        (t == _lastSent ||
+            t.startsWith(_lastSent) ||
+            _lastSent.startsWith(t))) {
       return false;
     }
     _lastSent = t;

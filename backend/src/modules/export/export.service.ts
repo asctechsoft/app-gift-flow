@@ -52,7 +52,7 @@ export class ExportService {
     });
 
     const wb = new ExcelJS.Workbook();
-    const ws = wb.addWorksheet('GiftFlow');
+    const ws = wb.addWorksheet('Gift Voice');
     ws.columns = [
       { header: 'STT', key: 'no', width: 6 },
       ...withStatus.map((c) => ({ header: LABELS[c], key: c, width: c === 'note' ? 36 : 22 })),
@@ -84,7 +84,7 @@ export class ExportService {
     const id = randomUUID();
     const filePath = path.resolve(this.cfg.exportDir, `${id}.xlsx`);
     await wb.xlsx.writeFile(filePath);
-    const fileName = `GiftFlow_${event.name.replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '')}.xlsx`;
+    const fileName = `GiftVoice_${event.name.replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '')}.xlsx`;
     const job = await this.jobs.save(
       this.jobs.create({
         id,

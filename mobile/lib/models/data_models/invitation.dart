@@ -1,3 +1,4 @@
+import '../../configs/currency_config.dart';
 import '../../utils/text_utils.dart';
 
 /// Trạng thái một lời mời.
@@ -32,6 +33,7 @@ class Invitation {
     this.location,
     this.plannedVnd = 0,
     this.givenVnd = 0,
+    this.currency = 'VND',
     this.status = InviteState.upcoming,
     this.note,
     DateTime? createdAt,
@@ -60,6 +62,9 @@ class Invitation {
 
   /// Đã mừng thực tế (VND).
   final int givenVnd;
+
+  /// Tiền tệ của khoản mừng (ISO 4217, F-17).
+  final String currency;
   final String status;
   final String? note;
   final DateTime createdAt;
@@ -107,6 +112,7 @@ class Invitation {
     Object? location = _keep,
     int? plannedVnd,
     int? givenVnd,
+    String? currency,
     String? status,
     Object? note = _keep,
     DateTime? updatedAt,
@@ -124,6 +130,7 @@ class Invitation {
     location: identical(location, _keep) ? this.location : location as String?,
     plannedVnd: plannedVnd ?? this.plannedVnd,
     givenVnd: givenVnd ?? this.givenVnd,
+    currency: currency ?? this.currency,
     status: status ?? this.status,
     note: identical(note, _keep) ? this.note : note as String?,
     createdAt: createdAt,
@@ -142,6 +149,7 @@ class Invitation {
     'location': location,
     'planned_vnd': plannedVnd,
     'given_vnd': givenVnd,
+    'currency': currency,
     'status': status,
     'note': note,
     'search_key': TextUtils.fold(
@@ -163,6 +171,7 @@ class Invitation {
     location: m['location'] as String?,
     plannedVnd: (m['planned_vnd'] as int?) ?? 0,
     givenVnd: (m['given_vnd'] as int?) ?? 0,
+    currency: CurrencyConfig.normalize(m['currency'] as String?),
     status: InviteState.normalize(m['status'] as String?),
     note: m['note'] as String?,
     createdAt: DateTime.fromMillisecondsSinceEpoch(m['created_at'] as int),
@@ -183,6 +192,7 @@ class Invitation {
     'location': location,
     'planned_vnd': plannedVnd,
     'given_vnd': givenVnd,
+    'currency': currency,
     'status': status,
     'note': note,
     'created_at': createdAt.toUtc().toIso8601String(),
@@ -199,6 +209,7 @@ class Invitation {
     location: j['location'] as String?,
     plannedVnd: (j['planned_vnd'] as num?)?.toInt() ?? 0,
     givenVnd: (j['given_vnd'] as num?)?.toInt() ?? 0,
+    currency: CurrencyConfig.normalize(j['currency'] as String?),
     status: InviteState.normalize(j['status'] as String?),
     note: j['note'] as String?,
     createdAt: DateTime.parse(j['created_at'] as String).toLocal(),
@@ -247,7 +258,10 @@ class InvitationStats {
   int get averageGivenVnd =>
       attendedCount == 0 ? 0 : (givenTotalVnd / attendedCount).round();
 
-  static InvitationStats compute(List<Invitation> all, DateTime now) {
+  /// [currency] != null: các tổng TIỀN chỉ cộng lời mời cùng tiền tệ đó (không cộng khác loại);
+  /// số lượng và [next] vẫn tính mọi lời mời.
+  static InvitationStats compute(List<Invitation> all, DateTime now, {String? currency}) {
+    bool counts(Invitation i) => currency == null || i.currency == currency;
     final today = DateTime(now.year, now.month, now.day);
     final upcoming = all
         .where((i) => i.isUpcoming && (i.daysUntil(now) ?? -1) >= 0)
@@ -258,21 +272,24 @@ class InvitationStats {
     var c30 = 0;
     final months = <String, int>{};
     for (final i in upcoming) {
-      planned += i.plannedVnd;
+      final amt = counts(i) ? i.plannedVnd : 0;
+      planned += amt;
       final d = i.daysUntil(now)!;
       if (d <= 30) {
-        n30 += i.plannedVnd;
+        n30 += amt;
         c30++;
       }
       final key = i.eventDate.substring(0, 7);
-      months[key] = (months[key] ?? 0) + i.plannedVnd;
+      months[key] = (months[key] ?? 0) + amt;
     }
     final attended = all.where((i) => i.status == InviteState.attended);
     var given = 0;
     var cnt = 0;
     for (final i in attended) {
-      given += i.givenVnd;
-      cnt++;
+      if (counts(i)) {
+        given += i.givenVnd;
+        cnt++;
+      }
     }
     final sorted = Map.fromEntries(
       months.entries.toList()..sort((a, b) => a.key.compareTo(b.key)),

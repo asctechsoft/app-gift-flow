@@ -1,5 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { AppConfig } from '../../config/config';
+import { SUPPORTED_CURRENCIES, normalizeCurrency } from '../../common/currency';
+import { AmountCtx, langOf } from './amount';
 import { Candidate, ExtractionProvider, ProviderError, SttProvider, SttResult } from './ai.types';
 
 /** fetch có timeout + retry giới hạn (chỉ với lỗi tạm thời: mạng/429/5xx). */
@@ -66,7 +68,7 @@ const EXTRACTION_SCHEMA = {
     guest_name: { type: ['string', 'null'] },
     relationship_label: { type: ['string', 'null'] },
     amount_vnd: { type: ['integer', 'null'] },
-    currency: { type: 'string', enum: ['VND'] },
+    currency: { type: 'string', enum: [...SUPPORTED_CURRENCIES] },
     needs_review: { type: 'boolean' },
     warnings: { type: 'array', items: { type: 'string' } },
   },
@@ -77,7 +79,7 @@ Chỉ trả JSON đúng schema. Quy tắc:
 - guest_name: tên khách đúng như người nói, kể cả xưng hô đứng đầu ("Anh Long"); không bịa; không có tên thì null.
 - relationship_label: chỉ khi người nói nêu rõ (vd "bạn bố", "bên ngoại", "đồng nghiệp"); không suy đoán, thiếu thì null.
 - amount_vnd: số nguyên VND. "hai triệu rưỡi"=2500000, "một triệu hai"=1200000, "500k"=500000.
-- Tiền mặc định là VND. Số trần 10..999 KHÔNG nêu đơn vị = nghìn đồng: "500"/"năm trăm"=500000, "20"/"hai mươi"=20000, "200"=200000. Các từ "đô", "đồ", "đồng", "đ" ngay sau số chỉ là đơn vị tiền VND, bỏ qua (không phải đô la).
+- Tiền mặc định là VND. Số trần 10..999 KHÔNG nêu đơn vị = nghìn đồng: "500"/"năm trăm"=500000, "20"/"hai mươi"=20000, "200"=200000. Các từ "đồng", "đ" ngay sau số chỉ là đơn vị VND, bỏ qua. "đô"/"đô la" sau số nhỏ (<= 50.000) là đô la Mỹ (xem luật currency_mismatch); "đô" sau số hàng triệu thì là đồng.
 - Số trần < 10 không nêu đơn vị (vd "mừng 2", "năm"): amount_vnd=null, needs_review=true, warnings gồm "amount_ambiguous".
 - Nếu người nói tự sửa ("hai triệu à nhầm ba triệu"): lấy số cuối, needs_review=true, warnings gồm "self_correction".
 - Thiếu tên: warnings gồm "name_missing", needs_review=true. Thiếu tiền: "amount_missing", needs_review=true.
@@ -88,16 +90,55 @@ Chỉ trả JSON đúng schema. Quy tắc:
 - relationship_label: dạng ngắn gọn, viết thường (ví dụ "bạn bố", "bạn mẹ", "họ hàng", "đồng nghiệp", "bạn thân", "hàng xóm", "bên ngoại", "bên nội"). Không suy đoán từ xưng hô.
 - Nếu lượt nói chứa NHIỀU người hoặc NHIỀU số tiền khác nhau: chỉ lấy người/số tiền đầu tiên và thêm warnings "multiple_entries", needs_review=true.
 - Tiếng lóng: "củ" = triệu ("hai củ"=2000000, "hai củ rưỡi"=2500000). Chỉ hiểu vậy khi đứng ngay sau số; "cụ" (người lớn tuổi) không phải đơn vị tiền.
+- Tiền của sự kiện luôn là VND. Nếu người nói nêu RÕ đơn vị tiền khác VND ("đô la", "dollar", "euro", "yên", "won", "nhân dân tệ"...): GIỮ NGUYÊN con số người nói (không quy đổi tỷ giá, không nhân nghìn; "hai mươi đô la" = 20), thêm warnings "currency_mismatch", needs_review=true. "đô" đứng một mình sau số nhỏ (vd "100 đô") cũng là đô la Mỹ: giữ số 100 và thêm currency_mismatch; sau số hàng triệu thì là đồng.
+- Người nói có thể dùng ngôn ngữ khác tiếng Việt (vd tiếng Anh "twenty dollars", tiếng Hàn "삼만 원"): vẫn đọc số theo đúng ngôn ngữ thực sự được nói, đổi ra chữ số nguyên.
 - Không bao giờ bịa tên hoặc số tiền không có trong lời nói.
 - Văn bản đến từ nhận dạng giọng nói nên có thể sai chính tả: không sửa tên thành tên "đúng hơn" khi không có bằng chứng; nếu tên nghe vô nghĩa hoặc không chắc thì vẫn giữ nguyên chữ nghe được và thêm warnings "name_uncertain", needs_review=true.
 - needs_review chỉ được true khi warnings có ÍT NHẤT MỘT mã cảnh báo; tên + số tiền rõ ràng (kể cả "20k", "hai mươi", "500") thì needs_review=false, warnings=[].
 Không giải thích, không thêm trường.`;
 
+const LANG_NAMES: Record<string, string> = {
+  vi: 'Vietnamese',
+  en: 'English',
+  ko: 'Korean',
+  ja: 'Japanese',
+  zh: 'Chinese',
+  id: 'Indonesian',
+  other: "the speaker's language",
+};
+
+/** Prompt theo ngôn ngữ + tiền tệ sự kiện. vi+VND giữ nguyên prompt cũ đã tinh chỉnh (BR-48, AC8). */
+export function systemPromptFor(ctx: AmountCtx = {}): string {
+  const currency = normalizeCurrency(ctx.currency);
+  const lang = langOf(ctx.locale);
+  if (lang === 'vi' && currency === 'VND') return SYSTEM_PROMPT;
+  const bare = currency === 'VND' || currency === 'IDR';
+  const bareRule = bare
+    ? '- A bare number 10..999 with no unit means thousands (500 = 500000).'
+    : '- A bare number is the exact amount in units (20 = 20). Never multiply by 1000 unless a thousand-unit is spoken.';
+  return `You extract gift-money data from ONE spoken utterance (one envelope) at a wedding/party. The utterance is in ${LANG_NAMES[lang]}. Return JSON matching the schema only.
+Rules:
+- guest_name: the guest's name exactly as spoken (keep honorifics/titles, original script); never invent; null if absent.
+- relationship_label: only if explicitly stated, short and lowercase; otherwise null.
+- currency: always "${currency}" (the event's currency). Do NOT convert between currencies.
+- amount_vnd (legacy field name): integer amount in WHOLE units of ${currency}, no decimals/cents. Convert spoken numbers to digits ("twenty dollars"=20, "삼만 원"=30000, "三万円"=30000, "五十块"=50, "lima puluh ribu"=50000).
+${bareRule}
+- Bare number < 10 with no unit and no currency word: amount_vnd=null, needs_review=true, warnings include "amount_ambiguous".
+- If the speaker corrects themselves, take the last amount, needs_review=true, warnings include "self_correction".
+- Missing name: "name_missing"; missing amount: "amount_missing" (needs_review=true).
+- The speaker may actually use a different language than expected: read the numbers in the language really spoken and still output integer digits.
+- Not a gift utterance: all null, needs_review=true, warnings ["no_content"].
+- Several people/amounts: take the first, warnings include "multiple_entries", needs_review=true.
+- If the speaker names a different currency than ${currency}, keep the spoken number and add warning "currency_mismatch", needs_review=true.
+- needs_review may be true only with at least one warning code. Clear name + amount => needs_review=false, warnings=[].
+No explanations, no extra fields.`;
+}
+
 export class OpenAiExtractionProvider implements ExtractionProvider {
   readonly name = 'openai-llm';
   constructor(private readonly cfg: AppConfig) {}
 
-  async extract(transcript: string): Promise<Candidate> {
+  async extract(transcript: string, ctx: AmountCtx = {}): Promise<Candidate> {
     const res = await callWithRetry(this.cfg, 'llm', (signal) =>
       fetch(`${this.cfg.openaiBaseUrl}/chat/completions`, {
         method: 'POST',
@@ -109,7 +150,7 @@ export class OpenAiExtractionProvider implements ExtractionProvider {
           model: this.cfg.llmModel,
           temperature: 0,
           messages: [
-            { role: 'system', content: SYSTEM_PROMPT },
+            { role: 'system', content: systemPromptFor(ctx) },
             { role: 'user', content: transcript },
           ],
           response_format: {

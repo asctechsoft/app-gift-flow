@@ -32,8 +32,8 @@ export function setupSwagger(app: INestApplication) {
   const doc = SwaggerModule.createDocument(
     app,
     new DocumentBuilder()
-      .setTitle('GiftFlow AI API')
-      .setDescription('Backend cho app GiftFlow AI - API v1')
+      .setTitle('Gift Voice API')
+      .setDescription('Backend cho app Gift Voice - API v1')
       .setVersion('1.0.0')
       .addBearerAuth()
       .build(),

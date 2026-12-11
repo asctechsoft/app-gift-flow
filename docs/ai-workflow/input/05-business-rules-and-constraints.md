@@ -1,6 +1,6 @@
-# 05 - Business Rules and Constraints (GiftFlow AI)
+# 05 - Business Rules and Constraints (Gift Voice)
 
-Nguồn: mã nguồn thực tế trong `mobile/` và `backend/` (đối chiếu tại thời điểm viết). Mã `BR-nn` là đánh số của tài liệu này, **không** trùng với `BR01..BR15` trong `GiftFlow_AI_Implementation_Blueprint_v1.docx` (blueprint) và các chú thích `BR06/BR07/BR12...` rải rác trong code; cột "Blueprint" ánh xạ khi có.
+Nguồn: mã nguồn thực tế trong `mobile/` và `backend/` (đối chiếu tại thời điểm viết). Mã `BR-nn` là đánh số của tài liệu này, **không** trùng với `BR01..BR15` trong `GiftVoice_AI_Implementation_Blueprint_v1.docx` (blueprint) và các chú thích `BR06/BR07/BR12...` rải rác trong code; cột "Blueprint" ánh xạ khi có.
 Quy ước đường dẫn: `M:` = `mobile/lib/`, `B:` = `backend/src/`, `T:` = test. Cột Test: **Có** = có test tự động kiểm đúng hành vi đó; **Một phần** = chỉ test một nhánh/gián tiếp; **Không** = không tìm thấy test.
 
 Tóm tắt giá trị cấu hình mặc định (đọc từ `B:config/config.ts` và `M:configs/app_config.dart`):
@@ -160,11 +160,11 @@ Tóm tắt giá trị cấu hình mặc định (đọc từ `B:config/config.ts
 
 ## C. Quota, chi phí và chống lạm dụng
 
-### BR-21 - Quota AI theo người dùng, kiểm soát hoàn toàn ở server
-- 300 lượt/**tháng** mỗi người dùng (`QUOTA_LIMIT_PER_PERIOD`), kỳ = `YYYY-MM` theo UTC (`B:modules/quotas/quotas.service.ts:8`); trừ **nguyên tử** `UPDATE ... SET used = used + 1 WHERE used < quota_limit`, hết -> 429 `quota_exceeded` (`:77-88`); `GET /v1/me` trả `quota {period, limit, used}` (`auth.service.ts:172-177`). Cả `parse-gift`, `voice/segments`, `read-envelope` đều gọi `reserve`.
+### BR-21 - Quota AI theo người dùng và theo gói, tính theo NGÀY, kiểm soát hoàn toàn ở server
+- Hạn mức theo gói (BR-47) tính **mỗi ngày**, kỳ = `D<yymmdd>` UTC (`quotas.service.ts` `dayPeriod`); ảnh quét (`photo`) và ghi giọng nói (`voice`) có bộ đếm riêng. Trừ **nguyên tử** `UPDATE ... SET used = used + 1 WHERE used < quota_limit`, hết -> 429 `quota_exceeded`. Voice gói Pro = `UNLIMITED` (-1): không đếm theo người dùng nhưng vẫn chịu trần toàn hệ thống (BR-22). Biến `QUOTA_LIMIT_PER_PERIOD` không còn dùng để chặn. `GET /v1/me` trả `limits {max_gifts, ai_photo{limit,used}, ai_voice{limit,used}}` (limit -1 = không giới hạn) và `quota {period, limit, used}` (= ai_voice, giữ tương thích). Cả `parse-gift`, `voice/segments`, `read-envelope` đều gọi `reserve`.
 - Blueprint: BR12 (không tin quota client).
-- Test: **Có** - `app.e2e-spec.ts:153-200` (limit nhỏ, 429), `:236` (idempotent chỉ trừ 1).
-- Lưu ý: quota gắn với tài khoản guest theo `device_id` -> cài lại app/xoá dữ liệu = tài khoản guest mới (xem BR-23). Kỳ UTC nên đổi tháng lúc 07:00 giờ VN.
+- Test: **Có** - `app.e2e-spec.ts` (voice: 15 lượt/ngày rồi 429; idempotent chỉ trừ 1; read-envelope tính vào `ai_photo`; BR-47 trial/Pro), `plan-limits.spec.ts`.
+- Lưu ý: quota gắn với tài khoản guest theo `device_id` -> cài lại app/xoá dữ liệu = tài khoản guest mới (xem BR-23) kèm 20 ngày dùng thử mới. Kỳ UTC nên đổi ngày lúc 07:00 giờ VN.
 
 ### BR-22 - Trần AI toàn hệ thống mỗi ngày (công tắc ngắt chi phí)
 - 3000 lượt/ngày cho **mọi** người dùng (`AI_GLOBAL_DAILY_LIMIT`; 0 = không giới hạn), hàng quota `__global__` kỳ `D<yymmdd>` UTC (`quotas.service.ts:11, 43-63`); hết -> 429 `ai_capacity`, và **không trừ** lượt của người dùng (`:89-93`); lỗi nhà cung cấp hoàn cả hai (`release()` tại `quotas.service.ts:107-110`).
@@ -240,14 +240,14 @@ Tóm tắt giá trị cấu hình mặc định (đọc từ `B:config/config.ts
 
 ### BR-35 - Lập kế hoạch nhắc (reminder planning)
 - `NotificationService.planAll(input, prefs, now)` thuần (`notification_service.dart:376-433`): `prefs.enabled=false` -> không nhắc; bỏ mọi mốc đã qua (`!at.isAfter(now)`).
-  - Lời mời "đi mừng" còn `upcoming` có ngày giờ: **20:00 tối hôm trước** + (**2 giờ trước giờ diễn ra** nếu có giờ, ngược lại **08:00** ngày diễn ra) (`:439-473`); chỉ khi bật `remindEvent`.
+  - Lời mời "đi mừng" còn `upcoming` có ngày giờ: **20:00 tối hôm trước** + (**3 giờ trước giờ diễn ra** nếu có giờ, ngược lại **08:00** ngày diễn ra) (`:439-473`); chỉ khi bật `remindEvent`.
   - Sự kiện của chính mình (chưa đóng, chưa xoá): 20:00 hôm trước + 08:00 ngày diễn ra (`:475-498`).
   - Công việc kế hoạch (khoản chi có `dueDate`, chưa `paid`, chưa xoá): 20:00 hôm trước + 08:00 ngày đến hạn (`:500-520`); khi bật `remindTask`.
   - Nhắc phong bì chờ duyệt: nếu `pendingCount > 0` và bật `remindEnvelope`: 20:00 hôm nay (nếu đã qua -> 20:00 ngày mai) (`:385-398`).
   - Báo cáo định kỳ (mặc định **tắt**): Thứ Hai tiếp theo 09:00, lặp hằng tuần (`:399-419`).
   - Mặc định: `enabled`, `remindEvent`, `remindTask`, `remindEnvelope` = true; `periodicReport` = false (`notif_prefs.dart:84-93`).
 - Kỹ thuật: id từ `hashCode & 0x7fffff` x2 trong các dải 100000/20000000/40000000 (không đụng nhau theo thiết kế, **nhưng va chạm hash cùng dải vẫn có thể xảy ra**), `AndroidScheduleMode.inexactAllowWhileIdle` (không chính xác theo phút) (`:89-95, 361`); `scheduleAll` huỷ mọi nhắc id >= 100000 rồi lập lại (`:347-366`); kích hoạt lại qua `SurfaceUpdater` (debounce 1 s). Quyền thông báo Android 13+ chỉ hỏi một lần, từ chối -> tắt thông báo trạng thái (`shell_screen.dart:70-76`).
-- Test: **Một phần** - `mobile/test/invitation_test.dart:56-90` (nhắc lời mời: 20:00 hôm trước + 2 giờ trước, 08:00 khi không giờ, bỏ mốc đã qua/đã đi, id không trùng). Không test nhắc sự kiện/công việc/phong bì/báo cáo tuần/`adjust` im lặng/`scheduleAll`.
+- Test: **Một phần** - `mobile/test/invitation_test.dart:56-90` (nhắc lời mời: 20:00 hôm trước + 3 giờ trước, 08:00 khi không giờ, bỏ mốc đã qua/đã đi, id không trùng). Không test nhắc sự kiện/công việc/phong bì/báo cáo tuần/`adjust` im lặng/`scheduleAll`.
 
 ---
 
@@ -276,7 +276,7 @@ Tóm tắt giá trị cấu hình mặc định (đọc từ `B:config/config.ts
 - Thứ tự: lựa chọn đã lưu -> ngôn ngữ máy -> `en_US`; 16 locale hỗ trợ (`M:utils/app_localize.dart:17-26`, `configs/locale_config.dart`). Chuỗi mới bắt buộc có trong `values` và `values-vi` (`tool/check_strings.py`). Test: **Có** - `ui_screens_test.dart:328` (`AppLocalize.resolve`), `:303` (màn chọn ngôn ngữ).
 
 ### BR-41 - IAP chỉ là demo
-- `PremiumScreen` (GiftFlow Pro, F-15) lưu gói "đã mua" (`monthly`/`yearly`) vào `PrefConst.iapDemoPlan` cục bộ; giá trị lạ (vd. `lifetime` của bản cũ) bị bỏ qua; không có hoá đơn/entitlement; server luôn tạo `plan: 'free'` (`auth.service.ts:70, 98`) và quota không phụ thuộc gói. Test: **Một phần** - `ui_screens_test.dart` (UI màn Premium: tiêu đề, thứ tự gói, không còn Trọn đời).
+- `PremiumScreen` (Gift Voice Pro, F-15) lưu gói "đã mua" (`basic`/`pro`, theo BR-47; bản cũ dùng `monthly`/`yearly`) vào `PrefConst.iapDemoPlan` cục bộ; giá trị lạ (vd. `lifetime`, `monthly`, `yearly` của bản cũ) bị bỏ qua; không có hoá đơn/entitlement; server luôn tạo `plan: 'free'` (`auth.service.ts:70, 98`) và quota không phụ thuộc gói. Test: **Một phần** - `ui_screens_test.dart` (UI màn Premium: tiêu đề, thứ tự gói, không còn Trọn đời).
 
 ### BR-42 - Lược đồ dữ liệu và migration
 - Client sqflite `Schema.version = 4` (`M:services/storage/schema.dart:5`); server production dùng migration (`synchronize: false`, `migrationsRun: true`, `B:database/database.config.ts:28-29`), 4 migration (`database/migrations/`). Test: **Một phần** - `mobile/test/db_migration_test.dart:16` (chỉ v2->v3; v3->v4 chưa test), backend chạy e2e trên sql.js `synchronize` nên **không** kiểm migration Postgres.
@@ -288,6 +288,45 @@ Tóm tắt giá trị cấu hình mặc định (đọc từ `B:config/config.ts
 
 ### BR-44 - Bottom sheet đánh giá sau tour (một lần)
 - Khi tour của tab Trang chủ (tab 0) kết thúc (xong hoặc bỏ qua) và `PrefConst.rateSheetShown` chưa đặt và chưa từng mở cửa hàng (`rateStoreOpenedAt == 0`) → hiện `showRateAppSheet()` đúng một lần rồi đặt cờ + `markRatePrompted()` (để dialog tự hỏi BR-34 áp cooldown). Test: **Có** - `mobile/test/rate_sheet_test.dart`.
+
+### BR-45 - Quảng cáo AdMob (F-16)
+- Nền: gói dùng chung `dsp_base` (không phải `asc_common`). Lớp riêng của app: `services/application/app_ads.dart`, `configs/ads_config.dart`.
+- Id: chỉ bản **product** dùng ad unit thật (`AdsConfig`); mọi flavor khác và `kDebugMode` dùng id test của Google (`DspAdsConfig.isAdTestIds`). Không bao giờ phát hành dev/alpha với id thật (Google có thể khoá tài khoản).
+- Ẩn **toàn bộ** ads (`DspAdsConfig.isHideAd`) khi: flavor alpha; đã mua Pro (`AppAds.isPremium`); Remote Config `ads_enabled` = false; người dùng EEA chưa/không đồng ý (UMP); SDK chưa khởi động xong. Mọi ad widget/service tự kiểm tra cờ này.
+- Vị trí và tần suất: banner chung dưới đáy, ẩn ở splash/ngôn ngữ/onboarding/Premium/đăng nhập, chỉ chiếm chỗ khi đã tải, no-fill thì hỏi lại 30s→5 phút; interstitial sau splash (chờ ≤5s, bỏ qua nếu chưa tải); native thẻ ở màn ngôn ngữ lần đầu; native toàn màn hình (đếm ngược 6s rồi nút X) khi đóng Premium trong luồng onboarding (sau onboarding vào thẳng Premium, không chèn quảng cáo giữa chừng); interstitial **sau khi xong việc** (quay về Trang chủ từ giftEdit/eventEdit/eventDetail/statistics/export/plan/invitations), tối thiểu 3 phút giữa hai interstitial (tính cả splash) và tối đa 5 lần/ngày (`PrefConst.adsActionInterDaily`).
+- **Kịch bản hiện quảng cáo** (bản Free/Basic; Pro và alpha không có):
+| Thời điểm | Loại | Điều kiện |
+|---|---|---|
+| Mở app (người dùng cũ) sau splash | Interstitial `Inter_Splash` | Chờ tải tối đa 5s, chưa tải thì bỏ qua; tính vào khoảng cách 3 phút |
+| Mở app lần đầu, màn chọn ngôn ngữ | Native thẻ `NA_Language` | Chỉ lần đầu |
+| Onboarding trang 3 (trang cuối) | Native thẻ `NA_Onboarding` (`ca-app-pub-2444258853804467/8074281072`) | Chỉ lần đầu; bố cục 1 hàng (chấm + nút Bắt đầu) khi ads bật |
+| Hết onboarding / đóng Premium trong luồng onboarding | Native toàn màn hình `FSN_open_6s` | Đếm ngược 6s rồi mới có nút X |
+| Mọi màn chính (Trang chủ, tab, chi tiết...) | Banner `Banner_all` dưới đáy | Ẩn ở splash/ngôn ngữ/onboarding/Premium/đăng nhập/màn FSN; chỉ chiếm chỗ khi đã tải; ẩn khi bàn phím mở |
+| Quay về Trang chủ từ giftEdit / eventEdit / eventDetail / statistics / export / plan / invitations | Interstitial `Inter_Action` | Cách interstitial trước >= 3 phút và tối đa 5 lần/ngày; không chen khi ghi âm/quét/nhập liệu |
+- **Không hiện interstitial khi:** chuyển tab dưới (Trang chủ/Sự kiện/Danh sách/Cá nhân; tab không phải route), mở/đóng bottom sheet và dialog, vào màn con rồi bấm Back về màn không thuộc danh sách "xong việc". Vì vậy "đổi màn qua lại" thường chỉ thấy banner, không thấy toàn màn hình.
+- Cấm chen quảng cáo khi người dùng đang ghi âm / quét phong bì / nhập liệu.
+- Test: **Không** (phụ thuộc SDK + mạng); kiểm tay trên bản dev bằng id test.
+
+### BR-46 - IAP thật (kế hoạch, CHƯA làm)
+- Hiện vẫn theo BR-41 (demo). Khi bán thật: `in_app_purchase` + Google Play Billing; product ID `monthly`/`yearly` khai báo ở Play Console khớp code; **quyền Pro lưu theo tài khoản ở backend** sau khi xác minh giao dịch bằng Google Play Developer API (service account), không tin cờ cục bộ; phải có "khôi phục giao dịch", xử lý hết hạn/huỷ/hoàn tiền; `AppAds.isPremium` đọc quyền Pro thật. Điều kiện chạy: Play Console + hồ sơ thanh toán + AAB đã lên Internal testing + tài khoản license tester.
+
+### BR-47 - Gói Free / Basic / Pro và hạn mức (đã code: backend + client + Play Billing; cần cấu hình Play Console để chạy thật)
+Cả ba gói có **đủ tính năng**; chỉ khác hạn mức (chốt lại 2026-12-08):
+| | Free (mặc định) | Basic | Pro |
+|---|---|---|---|
+| Giá | 0đ - **dùng thử 20 ngày** kể từ lúc tạo tài khoản | **39.000đ / tháng** | **69.000đ / tháng** (đã giảm 20%) |
+| Quảng cáo | Có | Có | **Không** |
+| Số phong bì tối đa (tổng mọi sự kiện) | **30** | **150** | **500** |
+| Quét phong bì bằng AI | **5 lần / ngày** | **10 lần / ngày** | **30 lần / ngày** |
+| Ghi tiền mừng bằng giọng AI | **15 lượt / ngày** | **30 lượt / ngày** | **Không giới hạn** |
+- **Hết 20 ngày dùng thử (Free):** `QuotasService.trialOf` (từ `users.created_at`, `FREE_TRIAL_DAYS`=20) -> hạn mức = `EXPIRED_LIMITS` (0 phong bì mới, 0 AI): thêm phong bì -> 403 `trial_expired`; AI -> 403 `trial_expired`; **vẫn xem/sửa/xuất dữ liệu cũ**; mua Basic/Pro thì dùng tiếp ngay. Quét phong bì ở client rơi về đọc OCR trên máy. `GET /me` trả `trial_ends_at`, `trial_expired`; client cache `PrefConst.trialEndsAtMs` (`PlanService.trialExpired/trialDaysLeft`), chặn sớm ở `GiftController.ensureCapacity` và `PlanService.ensureAi`.
+- Hạn mức voice/ảnh còn lại **hôm nay** hiển thị ở màn Premium (gói đang dùng).
+- **Không bán gói năm** (tạm thời). Gói đổi ngay giữa tháng có hiệu lực ngay (hạn mức đồng bộ theo gói).
+- `AppAds.isPremium` chỉ đúng với **Pro**. Gói lưu client ở `PrefConst.iapDemoPlan` ('' = free) chỉ là **cache**; nguồn sự thật là server (`GET /v1/me` -> `plan`, `plan_expires_at`), `PlanService.syncFromServer` đồng bộ khi mở app/màn Premium.
+- **Thanh toán thật (đã code):** đăng ký tháng qua Google Play Billing. Product ID mặc định `giftflow_basic_monthly`, `giftflow_pro_monthly` (đổi bằng `PLAY_BASIC_PRODUCT_ID`/`PLAY_PRO_PRODUCT_ID` phía server và `AppConfig.playBasicProductId/playProProductId` phía app; phải khớp Play Console, nên để cùng 1 subscription group để nâng/hạ cấp). App mua -> gửi `POST /v1/billing/verify {product_id, purchase_token}` -> server gọi Google Play Developer API (`purchases.subscriptionsv2.get`, service account `PLAY_SERVICE_ACCOUNT` là JSON hoặc đường dẫn file, cần quyền xem dữ liệu tài chính/đơn hàng trong Play Console) -> nếu ACTIVE / GRACE_PERIOD / CANCELED-còn-hạn thì đặt `users.plan` + `plan_expires_at` + `play_purchase_token`, acknowledge giao dịch. Hết hạn -> `QuotasService.planOf` tự coi là Free. Một purchase token chỉ gắn một tài khoản (409 `purchase_used`).
+- Gia hạn/khôi phục: app gọi `restorePurchases` mỗi lần mở -> server xác minh lại và cập nhật hạn. Chưa có RTDN (Pub/Sub) nên huỷ/hoàn tiền chỉ có hiệu lực khi hết hạn hoặc khi app mở lại. `PUT /v1/me/plan` chỉ còn cho bản dev/test (`DEMO_PLAN_ENABLED=true`, mặc định **false**).
+- Backend (nguồn sự thật): `plan-limits.ts`, `QuotasService.reserve(owner, 'photo'|'voice')` -> 403 `trial_expired` / 429 `quota_exceeded`; `GiftsService` chặn thêm mới -> 403 `gift_limit_reached`; `GET /me` trả `limits`. Client: `PlanService.ensureAi()` chặn mic khi hết dùng thử/hết lượt hôm nay, quét phong bì rơi về OCR máy khi hết dùng thử, `GiftController.ensureCapacity()` chặn thêm phong bì thứ N+1 (vẫn xem/sửa/xuất).
+- Chưa làm: RTDN (thông báo huỷ/hoàn tiền thời gian thực), kích thước tối đa ảnh/voice.
 
 ---
 
@@ -310,3 +349,10 @@ Tóm tắt giá trị cấu hình mặc định (đọc từ `B:config/config.ts
 | BR13 | Undo bản ghi vừa thêm | BR-12 | Đạt, không có test |
 | BR14 | "Khách chưa rõ" chỉ pending | BR-06 | Tên rỗng + pending, không bịa tên |
 | BR15 | Export chỉ dữ liệu có quyền, TTL | BR-30 | Đạt, có test |
+
+## BR-48 - Đa tiền tệ theo sự kiện và giọng nói theo ngôn ngữ (F-17)
+- Mỗi sự kiện có **một** tiền tệ ISO 4217 (`events.currency`, mặc định `VND`; lời mời `invitations.currency`). Chỉ đổi được khi sự kiện chưa có dữ liệu tiền. Số tiền là số nguyên theo đơn vị chính (không xu); tên cột `amount_vnd`/`*_vnd` giữ nguyên, nghĩa "theo tiền của sự kiện". Trần số tiền theo từng tiền (`backend/src/common/currency.ts`, `mobile/lib/configs/currency_config.dart`).
+- Tổng xuyên sự kiện nhóm theo tiền, không cộng lẫn.
+- Giọng nói: STT theo ngôn ngữ app; `parse-gift` / `voice/segments` nhận `locale` (BCP-47), tiền lấy từ sự kiện. Bộ đọc số xác định theo ngôn ngữ (`ai/amount/`): vi, en, ko, ja, zh, id (đợt 1); ngôn ngữ khác chỉ đọc chữ số + LLM (đợt 2). Luật "số trần 10..999 = nghìn" chỉ cho VND/IDR.
+- Người nói nêu tiền khác tiền sự kiện (F-17b, đã duyệt 2026-12-09): đọc số theo tiền người nói (không nhân nghìn), **quy đổi theo tỷ giá** sang tiền sự kiện, cảnh báo `currency_converted`, luôn `needs_review` (không bao giờ tự lưu). Trả `data.fx` {from,to,original_amount,rate,as_of,source}; app lưu `fx:<từ>:<gốc>:<tỷ giá>:<ngày>` trong `warnings` của quà để đối soát và màn duyệt có nút "Giữ nguyên số gốc". Tỷ giá: API `FX_API_URL` (mặc định open.er-api.com), cache 12 giờ, lỗi mạng dùng cache cũ, chưa có cache dùng bảng tĩnh `STATIC_PER_USD`; tiền lạ/không có tỷ giá -> giữ số + `currency_mismatch` như BR-48 cũ. Làm tròn: VND/IDR/KRW/IRR tròn nghìn, tiền khác tròn số nguyên. "đô"/"đồ" đứng một mình sau số **nhỏ** (đọc ra <= trần USD 50.000, vd "100 đô") là USD vì STT hay bỏ "la"; sau số lớn ("hai triệu đô") là đồng. Cảnh báo `currency_mismatch` do LLM tự thêm bị bỏ, chỉ tin phát hiện xác định ở server. Client không gửi `locale`/`currency` ứng xử như cũ (vi/VND).
+- Test: **Có** - `amount.spec.ts`, `ai.service.spec.ts` (F-17), `currency_test.dart`, `speech_logic_test.dart`, `db_migration_test.dart`.

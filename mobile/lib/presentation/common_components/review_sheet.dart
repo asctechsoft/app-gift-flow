@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'sheet_limit.dart';
 import '../../models/data_models/gift_record.dart';
+import '../../models/data_models/parsed_gift.dart';
 import '../../models/ui_models/gift_status.dart';
+import '../../utils/analytics.dart';
 import '../../utils/money.dart';
 import '../../values/app_colors.dart';
 import 'components.dart';
@@ -17,11 +20,13 @@ Future<void> showReviewSheet(
   Future<void> Function()? onRetry,
 }) {
   return Get.bottomSheet(
-    _ReviewSheet(
-      gift: g,
-      onConfirm: onConfirm,
-      onDelete: onDelete,
-      onRetry: onRetry,
+    SheetLimit(
+      child: _ReviewSheet(
+        gift: g,
+        onConfirm: onConfirm,
+        onDelete: onDelete,
+        onRetry: onRetry,
+      ),
     ),
     isScrollControlled: true,
     backgroundColor: AppColors.surface,
@@ -70,6 +75,13 @@ class _ReviewSheetState extends State<_ReviewSheet> {
     super.dispose();
   }
 
+  /// F-17b: số tiền đã được quy đổi từ tiền người nói (số gốc + tỷ giá).
+  FxNote? get _fx => FxNote.fromWarnings(widget.gift.warnings);
+
+  static String _rateText(double r) => r >= 100
+      ? Money.format(r.round(), symbol: false)
+      : r.toStringAsFixed(r >= 1 ? 2 : 4);
+
   List<String> get _reasons {
     final g = widget.gift;
     final r = <String>[];
@@ -80,6 +92,22 @@ class _ReviewSheetState extends State<_ReviewSheet> {
     if (g.guestName.trim().isEmpty) r.add('warn_name_missing'.tr);
     if (g.amountVnd <= 0 || g.warnings.contains('amount_unclear')) {
       r.add('warn_amount_unclear'.tr);
+    }
+    final fx = _fx;
+    if (fx != null) {
+      r.add(
+        'warn_currency_converted'
+            .tr
+            .replaceAll('{orig}', Money.format(fx.original, symbol: false))
+            .replaceAll('{from}', fx.from)
+            .replaceAll('{cur}', Money.current)
+            .replaceAll('{rate}', _rateText(fx.rate))
+            .replaceAll('{date}', fx.asOf),
+      );
+    }
+    if (g.warnings.contains('currency_mismatch')) {
+      final cur = Money.current;
+      r.add('warn_currency_mismatch'.tr.replaceAll('{cur}', cur));
     }
     if (r.isEmpty) r.add('warn_needs_review'.tr);
     return r;
@@ -112,8 +140,11 @@ class _ReviewSheetState extends State<_ReviewSheet> {
           20,
           12,
           20,
-          MediaQuery.of(context).viewInsets.bottom +
-              MediaQuery.of(context).padding.bottom +
+          // Get.bottomSheet đã tự nâng sheet lên đúng bằng bàn phím (viewInsets): KHÔNG cộng thêm ở đây,
+          // nếu không sẽ thành khoảng trắng giữa nội dung và bàn phím. Mở bàn phím thì thanh điều hướng bị che.
+          (MediaQuery.of(context).viewInsets.bottom > 0
+                  ? 0.0
+                  : MediaQuery.of(context).padding.bottom) +
               16,
         ),
         child: SingleChildScrollView(
@@ -180,6 +211,24 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                   errorText: _error,
                   hint: '0',
                 ),
+                if (_fx != null)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      onPressed: () => setState(() {
+                        _amount.text =
+                            Money.format(_fx!.original, symbol: false);
+                        _error = null;
+                      }),
+                      child: Text(
+                        'review_keep_original'
+                            .tr
+                            .replaceAll('{orig}',
+                                Money.format(_fx!.original, symbol: false))
+                            .replaceAll('{cur}', Money.current),
+                      ),
+                    ),
+                  ),
                 FieldLabel('field_relationship'.tr),
                 IconField(
                   controller: _rel,
@@ -193,6 +242,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                   label: 'retry'.tr,
                   icon: Icons.refresh_rounded,
                   onPressed: () async {
+                    Analytics.buttonTap('review_sheet', 'retry');
                     await widget.onRetry!();
                     if (mounted) Get.back();
                   },
@@ -210,6 +260,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                       onPressed: _busy
                           ? null
                           : () async {
+                              Analytics.buttonTap('review_sheet', 'delete');
                               await widget.onDelete();
                               if (mounted) Get.back();
                             },

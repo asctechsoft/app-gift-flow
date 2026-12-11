@@ -6,6 +6,7 @@ import '../../controller/settings_controller.dart';
 import '../../services/application/api_client.dart';
 import '../../services/application/google_auth_service.dart';
 import '../../services/application/sync_service.dart';
+import '../../utils/analytics.dart';
 import '../../utils/date_fmt.dart';
 import '../../utils/toast_utils.dart';
 import '../../values/app_assets.dart';
@@ -31,6 +32,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _busy = false;
 
   Future<void> _signIn() async {
+    Analytics.loginTap('settings');
     setState(() => _busy = true);
     var restoring = false;
     try {
@@ -44,6 +46,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (restoring && (Get.isDialogOpen ?? false)) Get.back();
       restoring = false;
       _name.text = s.displayName.value;
+      Analytics.loginResult('success', source: 'settings');
       Toast.show(
         r.restored > 0
             ? 'sync_restored'.trParams({'args1': '${r.restored}'})
@@ -52,15 +55,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } on GoogleAuthException catch (e) {
       if (restoring && (Get.isDialogOpen ?? false)) Get.back();
       if (e.code == 'not_configured') {
+        Analytics.loginResult('not_configured', source: 'settings');
         Toast.show('login_not_configured'.tr);
       } else if (e.code != 'cancelled') {
+        Analytics.loginResult('failed', source: 'settings');
         Toast.show('login_failed'.tr);
+      } else {
+        Analytics.loginResult('cancelled', source: 'settings');
       }
     } on NetworkException {
       if (restoring && (Get.isDialogOpen ?? false)) Get.back();
+      Analytics.loginResult('network', source: 'settings');
       Toast.show('err_network'.tr);
     } on ApiException catch (e) {
       if (restoring && (Get.isDialogOpen ?? false)) Get.back();
+      Analytics.loginResult('failed', source: 'settings');
       Toast.show(e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -154,6 +163,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 PrimaryButton(
                   label: 'save'.tr,
                   onPressed: () async {
+                    Analytics.buttonTap('profile', 'save');
                     await s.setDisplayName(_name.text);
                     Toast.show('saved'.tr);
                     Get.back();
@@ -260,23 +270,6 @@ class _BackupScreenState extends State<BackupScreen> {
   Map<String, dynamic>? _me;
   String? _meError;
   bool _restoring = false;
-  late final TextEditingController _urlCtl =
-      TextEditingController(text: ApiClient.baseUrl);
-  bool _checking = false;
-
-  Future<void> _saveAndCheck() async {
-    setState(() => _checking = true);
-    await api.setBaseUrl(_urlCtl.text);
-    _urlCtl.text = ApiClient.baseUrl;
-    final ok = await api.ping();
-    Toast.show(ok ? 'server_ok'.tr : 'server_fail'.tr);
-    if (ok) {
-      await sync.sync(force: true);
-      _loadMe();
-    }
-    if (mounted) setState(() => _checking = false);
-  }
-
   @override
   void initState() {
     super.initState();
@@ -374,39 +367,12 @@ class _BackupScreenState extends State<BackupScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              SoftCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('server_title'.tr,
-                        style: const TextStyle(fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 4),
-                    Text('server_hint'.tr,
-                        style: TextStyle(
-                            color: AppColors.textSecondary, fontSize: 12.5)),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _urlCtl,
-                      keyboardType: TextInputType.url,
-                      autocorrect: false,
-                      decoration: const InputDecoration(
-                          hintText: 'http://192.168.1.10:3000'),
-                    ),
-                    const SizedBox(height: 8),
-                    SecondaryButton(
-                      label: 'server_check'.tr,
-                      icon: Icons.wifi_tethering_rounded,
-                      onPressed: _checking ? null : _saveAndCheck,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
               PrimaryButton(
                 label: 'sync_now'.tr,
                 icon: Icons.sync_rounded,
                 loading: sync.syncing.value,
                 onPressed: () async {
+                  Analytics.backupSyncTap();
                   await sync.sync(force: true);
                   _loadMe();
                 },
@@ -415,13 +381,17 @@ class _BackupScreenState extends State<BackupScreen> {
               SecondaryButton(
                 label: 'restore'.tr,
                 icon: Icons.cloud_download_outlined,
-                onPressed: _restoring ? null : _restore,
+                onPressed: _restoring
+                    ? null
+                    : () {
+                        Analytics.backupRestoreTap();
+                        _restore();
+                      },
               ),
               const SizedBox(height: 16),
               Text(
                 'backup_note'.tr,
-                style: TextStyle(
-                    color: AppColors.textSecondary, fontSize: 13),
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
               ),
             ],
           );
@@ -461,7 +431,7 @@ class AboutScreen extends StatelessWidget {
               const SizedBox(height: 10),
               const Center(
                 child: Text(
-                  'GiftFlow AI',
+                  'Gift Voice',
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -496,12 +466,6 @@ class AboutScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
-              Text(
-                'API: ${ApiClient.baseUrl}',
-                style: TextStyle(
-                    color: AppColors.textSecondary, fontSize: 12),
-              ),
             ],
           ),
         ),
@@ -515,37 +479,38 @@ class _DocScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GradientScaffold(
-    appBar: AppHeader(title: titleKey.tr),
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        children: [
-          for (final s in sections) ...[
-            SoftCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    s.$1.tr,
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+        appBar: AppHeader(title: titleKey.tr),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+            children: [
+              for (final s in sections) ...[
+                SoftCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.$1.tr,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w800, fontSize: 15),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        s.$2.tr,
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          height: 1.45,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    s.$2.tr,
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      height: 1.45,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-        ],
-      ),
-    ),
-  );
+                ),
+                const SizedBox(height: 12),
+              ],
+            ],
+          ),
+        ),
+      );
 }
 
 /// Quyền riêng tư.
@@ -554,14 +519,14 @@ class PrivacyScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const _DocScreen(
-    titleKey: 'privacy_title',
-    sections: [
-      ('privacy_s1_t', 'privacy_s1_b'),
-      ('privacy_s2_t', 'privacy_s2_b'),
-      ('privacy_s3_t', 'privacy_s3_b'),
-      ('privacy_s4_t', 'privacy_s4_b'),
-    ],
-  );
+        titleKey: 'privacy_title',
+        sections: [
+          ('privacy_s1_t', 'privacy_s1_b'),
+          ('privacy_s2_t', 'privacy_s2_b'),
+          ('privacy_s3_t', 'privacy_s3_b'),
+          ('privacy_s4_t', 'privacy_s4_b'),
+        ],
+      );
 }
 
 /// Điều khoản sử dụng.
@@ -570,11 +535,11 @@ class TermsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const _DocScreen(
-    titleKey: 'terms_title',
-    sections: [
-      ('terms_s1_t', 'terms_s1_b'),
-      ('terms_s2_t', 'terms_s2_b'),
-      ('terms_s3_t', 'terms_s3_b'),
-    ],
-  );
+        titleKey: 'terms_title',
+        sections: [
+          ('terms_s1_t', 'terms_s1_b'),
+          ('terms_s2_t', 'terms_s2_b'),
+          ('terms_s3_t', 'terms_s3_b'),
+        ],
+      );
 }

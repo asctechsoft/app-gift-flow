@@ -1,8 +1,11 @@
+import '../../controller/settings_controller.dart';
+import 'package:asc_common/asc_common.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../controller/invitation_controller.dart';
 import '../../models/data_models/invitation.dart';
+import '../../utils/analytics.dart';
 import '../../utils/date_fmt.dart';
 import '../../utils/money.dart';
 import '../../values/app_colors.dart';
@@ -14,6 +17,9 @@ import 'invitation_sheet.dart';
 /// dự chi và đã mừng bao nhiêu cho từng người.
 class InvitationsScreen extends StatelessWidget {
   const InvitationsScreen({super.key});
+
+  /// Tiền tệ của các tổng (KPI/biểu đồ): tiền mặc định; mỗi dòng dùng tiền riêng của lời mời.
+  String get _cur => Get.find<SettingsController>().defaultCurrency;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +37,10 @@ class InvitationsScreen extends StatelessWidget {
             Positioned(
               right: 18,
               bottom: 22,
-              child: AddFab(onTap: () => showInvitationSheet(c)),
+              child: AddFab(onTap: () {
+                Analytics.buttonTap('invitations', 'add_fab');
+                showInvitationSheet(c);
+              }),
             ),
           ],
         ),
@@ -105,8 +114,6 @@ class InvitationsScreen extends StatelessWidget {
               icon: Icons.event_available_outlined,
               title: 'inv_empty'.tr,
               message: 'inv_empty_msg'.tr,
-              actionLabel: 'inv_add'.tr,
-              onAction: () => showInvitationSheet(c),
             ),
           )
         else
@@ -123,8 +130,11 @@ class InvitationsScreen extends StatelessWidget {
       'skipped' => 'invt_skipped'.tr,
       _ => 'filter_all'.tr,
     };
-    return GestureDetector(
-      onTap: () => c.filter.value = f,
+    return AppTouchable(borderRadius: BorderRadius.circular(22), 
+      onTap: () {
+        if (c.filter.value != f) Analytics.inviteFilter(f);
+        c.filter.value = f;
+      },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
@@ -176,8 +186,11 @@ class InvitationsScreen extends StatelessWidget {
       );
     }
     final days = n.daysUntil(DateTime.now()) ?? 0;
-    return GestureDetector(
-      onTap: () => showInvitationSheet(c, item: n),
+    return AppTouchable(borderRadius: BorderRadius.circular(22), 
+      onTap: () {
+        Analytics.buttonTap('invitations', 'next_card');
+        showInvitationSheet(c, item: n);
+      },
       child: Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
@@ -256,7 +269,7 @@ class InvitationsScreen extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        '${'invp_planned'.tr}: ${Money.format(n.plannedVnd)}',
+                        '${'invp_planned'.tr}: ${Money.format(n.plannedVnd, currency: n.currency)}',
                         style: const TextStyle(
                           color: Color(0xFFB8FFD9),
                           fontWeight: FontWeight.w700,
@@ -298,7 +311,7 @@ class InvitationsScreen extends StatelessWidget {
                 flex: 2,
                 child: _kpi(
                   Icons.account_balance_wallet_outlined,
-                  Money.format(s.upcomingPlannedVnd),
+                  Money.format(s.upcomingPlannedVnd, currency: _cur),
                   'inv_kpi_planned'.tr,
                 ),
               ),
@@ -311,7 +324,7 @@ class InvitationsScreen extends StatelessWidget {
                 flex: 2,
                 child: _kpi(
                   Icons.calendar_month_outlined,
-                  Money.format(s.next30PlannedVnd),
+                  Money.format(s.next30PlannedVnd, currency: _cur),
                   '${'inv_kpi_30d'.tr} (${s.next30Count})',
                 ),
               ),
@@ -320,7 +333,7 @@ class InvitationsScreen extends StatelessWidget {
                 flex: 2,
                 child: _kpi(
                   Icons.check_circle_outline_rounded,
-                  Money.format(s.givenTotalVnd),
+                  Money.format(s.givenTotalVnd, currency: _cur),
                   '${'inv_kpi_given'.tr} (${s.attendedCount})',
                   color: AppColors.success,
                 ),
@@ -330,7 +343,7 @@ class InvitationsScreen extends StatelessWidget {
           if (s.attendedCount > 0) ...[
             const SizedBox(height: 8),
             Text(
-              '${'inv_kpi_avg'.tr}: ${Money.format(s.averageGivenVnd)}',
+              '${'inv_kpi_avg'.tr}: ${Money.format(s.averageGivenVnd, currency: _cur)}',
               style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
             ),
           ],
@@ -371,7 +384,7 @@ class InvitationsScreen extends StatelessWidget {
                     SizedBox(
                       width: 92,
                       child: Text(
-                        Money.format(m.value),
+                        Money.format(m.value, currency: _cur),
                         textAlign: TextAlign.right,
                         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
                       ),
@@ -472,8 +485,11 @@ class InvitationsScreen extends StatelessWidget {
                   ? ('inv_today'.tr, AppColors.warning, AppColors.warningBg)
                   : ('inv_days_left'.trParams({'args1': '$days'}), AppColors.primary, AppColors.chip),
     };
-    return GestureDetector(
-      onTap: () => showInvitationSheet(c, item: i),
+    return AppTouchable(borderRadius: BorderRadius.circular(18), 
+      onTap: () {
+        Analytics.buttonTap('invitations', 'invitation_item');
+        showInvitationSheet(c, item: i);
+      },
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
         decoration: BoxDecoration(
@@ -539,7 +555,7 @@ class InvitationsScreen extends StatelessWidget {
                         StatusPill(label: pillText, color: pillColor, bg: pillBg),
                       if (i.status == InviteState.attended)
                         Text(
-                          '${'inv_given'.tr}: ${Money.format(i.givenVnd)}',
+                          '${'inv_given'.tr}: ${Money.format(i.givenVnd, currency: i.currency)}',
                           style: TextStyle(
                             color: AppColors.success,
                             fontWeight: FontWeight.w800,
@@ -548,7 +564,7 @@ class InvitationsScreen extends StatelessWidget {
                         )
                       else if (i.plannedVnd > 0)
                         Text(
-                          '${'invp_planned'.tr}: ${Money.format(i.plannedVnd)}',
+                          '${'invp_planned'.tr}: ${Money.format(i.plannedVnd, currency: i.currency)}',
                           style: const TextStyle(
                             color: AppColors.primary,
                             fontWeight: FontWeight.w800,
@@ -564,7 +580,10 @@ class InvitationsScreen extends StatelessWidget {
               IconButton(
                 tooltip: 'inv_mark_given'.tr,
                 icon: Icon(Icons.check_circle_outline_rounded, color: AppColors.success),
-                onPressed: () => showInvitationSheet(c, item: i, markGiven: true),
+                onPressed: () {
+                  Analytics.buttonTap('invitations', 'mark_given');
+                  showInvitationSheet(c, item: i, markGiven: true);
+                },
               )
             else
               const SizedBox(width: 8),

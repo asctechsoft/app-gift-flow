@@ -40,6 +40,8 @@ export interface AppConfig {
   aiMaxRetries: number;
   quotaLimit: number;
   maxAmountVnd: number;
+  /** API tỷ giá (JSON {rates:{USD:1,VND:..}}), F-17b. Rỗng = chỉ dùng bảng tĩnh. */
+  fxApiUrl: string;
   maxAudioBytes: number;
   maxAudioSeconds: number;
   duplicateWindowMinutes: number;
@@ -61,6 +63,13 @@ export interface AppConfig {
   aiGlobalDailyLimit: number;
   /** Số tài khoản khách MỚI tối đa mỗi IP mỗi ngày (chống tạo hàng loạt để lách quota). */
   newGuestsPerIpPerDay: number;
+  /** Cho phép app tự đặt gói qua PUT /v1/me/plan (CHỈ để demo/test khi chưa có xác minh Google Play - BR-46). PHẢI tắt khi IAP thật. */
+  demoPlanEnabled: boolean;
+  /** Google Play: package name, service account (JSON hoặc đường dẫn file) và product id đăng ký tương ứng từng gói. */
+  playPackageName: string;
+  playServiceAccount: string;
+  playBasicProductId: string;
+  playProProductId: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -87,6 +96,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     aiMaxRetries: num(env.AI_MAX_RETRIES, 1),
     quotaLimit: num(env.QUOTA_LIMIT_PER_PERIOD, 300),
     maxAmountVnd: num(env.MAX_AMOUNT_VND, 1_000_000_000),
+    fxApiUrl: env.FX_API_URL ?? 'https://open.er-api.com/v6/latest/USD',
     maxAudioBytes: num(env.MAX_AUDIO_BYTES, 3 * 1024 * 1024),
     maxAudioSeconds: num(env.MAX_AUDIO_SECONDS, 30),
     duplicateWindowMinutes: num(env.DUPLICATE_WINDOW_MINUTES, 10),
@@ -103,6 +113,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     appCheckAppIds: (env.APP_CHECK_APP_IDS ?? '').split(',').map((x) => x.trim()).filter(Boolean),
     aiGlobalDailyLimit: num(env.AI_GLOBAL_DAILY_LIMIT, 3000),
     newGuestsPerIpPerDay: num(env.NEW_GUESTS_PER_IP_PER_DAY, 20),
+    demoPlanEnabled: bool(env.DEMO_PLAN_ENABLED, false),
+    playPackageName: env.PLAY_PACKAGE_NAME ?? 'com.asc.gift_flow',
+    playServiceAccount: (env.PLAY_SERVICE_ACCOUNT ?? '').trim(),
+    playBasicProductId: env.PLAY_BASIC_PRODUCT_ID ?? 'giftflow_basic_monthly',
+    playProProductId: env.PLAY_PRO_PRODUCT_ID ?? 'giftflow_pro_monthly',
   };
   validateConfig(cfg);
   return cfg;

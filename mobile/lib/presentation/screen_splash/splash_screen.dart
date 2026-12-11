@@ -4,11 +4,15 @@ import 'package:get/get.dart';
 import '../../controller/event_controller.dart';
 import '../../controller/language_controller.dart';
 import '../../controller/settings_controller.dart';
+import '../../configs/ads_config.dart';
+import '../../services/application/app_ads.dart';
 import '../../services/application/sync_service.dart';
 import '../../values/app_assets.dart';
 import '../../values/app_colors.dart';
+import '../../utils/analytics.dart';
 import '../../values/route_name.dart';
 import '../common_components/components.dart';
+import '../common_components/lang_native_ad.dart';
 
 /// S00 - Splash: khởi tạo DB local, kiểm tra onboarding/sự kiện rồi điều hướng.
 class SplashScreen extends StatefulWidget {
@@ -24,6 +28,14 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
+    Analytics.splashView();
+    // Người dùng mới sẽ sang màn chọn ngôn ngữ: tải trước native ad ở đó để hiện ngay khi vào màn.
+    if (!LanguageController.chosen && !Get.find<SettingsController>().onboardingSeen) {
+      LangNativeAdPreloader.start(
+        adUnitId: AdsConfig.languageNativeAdUnitId,
+        factoryId: AdsConfig.langNativeAdFactoryId,
+      );
+    }
     _boot();
   }
 
@@ -44,14 +56,21 @@ class _SplashScreenState extends State<SplashScreen> {
     if (left > Duration.zero) await Future<void>.delayed(left);
 
     final settings = Get.find<SettingsController>();
+    // Interstitial sau splash (Inter_Splash): chờ tối đa 5s cho ad tải, không có thì đi tiếp.
+    await AppAds.showSplashInterstitial();
+    if (!mounted) return;
     if (!LanguageController.chosen && !settings.onboardingSeen) {
+      Analytics.splashEnd('language');
       Get.offAllNamed(RouteName.language);
     } else if (!settings.onboardingSeen) {
+      Analytics.splashEnd('onboarding');
       Get.offAllNamed(RouteName.onboarding);
     } else if (events.events.isEmpty) {
       // Flow A: chưa có event -> tạo sự kiện đầu tiên.
+      Analytics.splashEnd('event_edit');
       Get.offAllNamed(RouteName.eventEdit, arguments: {'first': true});
     } else {
+      Analytics.splashEnd('shell');
       Get.offAllNamed(RouteName.shell);
     }
   }
@@ -69,7 +88,7 @@ class _SplashScreenState extends State<SplashScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Text(
-                      'GiftFlow',
+                      'Gift Voice',
                       style: TextStyle(
                         fontSize: 34,
                         fontWeight: FontWeight.w800,
@@ -113,7 +132,11 @@ class _SplashScreenState extends State<SplashScreen> {
                 if (_failed) ...[
                   Text('splash_error'.tr, style: TextStyle(color: AppColors.textSecondary)),
                   const SizedBox(height: 10),
-                  TextButton(onPressed: _boot, child: Text('splash_retry'.tr)),
+                  TextButton(
+                    onPressed: () {
+                      Analytics.buttonTap('splash', 'retry');
+                      _boot();
+                    }, child: Text('splash_retry'.tr)),
                 ] else
                 SizedBox(
                   width: 56,

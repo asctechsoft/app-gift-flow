@@ -3,6 +3,7 @@ class RouteName {
 
   static const String splash = '/splash';
   static const String onboarding = '/onboarding';
+  static const String login = '/login';
   static const String shell = '/shell';
   static const String recording = '/recording';
   static const String recordResult = '/record-result';
@@ -16,6 +17,8 @@ class RouteName {
   static const String scan = '/scan';
   static const String language = '/language';
   static const String premium = '/premium';
+  /// Tên route của màn native toàn màn hình (chỉ để GetX/banner nhận biết, không phải trang đăng ký).
+  static const String fullScreenAd = '/full-screen-ad';
   static const String scanGallery = '/scan/gallery';
   static const String scanConfirm = '/scan/confirm';
   static const String widgets = '/settings/widgets';
@@ -28,4 +31,5 @@ class RouteName {
   static const String recordingOptions = '/settings/recording';
   static const String backup = '/settings/backup'; // X07
   static const String about = '/settings/about';
+  static const String feedback = '/settings/feedback';
 }

@@ -1,11 +1,17 @@
+import type { AmountCtx } from './amount';
+import type { FxInfo } from './fx.service';
+
 /** Kết quả trích xuất cho MỘT phong bì / MỘT lượt nói (prompt contract). */
 export interface Candidate {
   guest_name: string | null;
   relationship_label: string | null;
   amount_vnd: number | null;
-  currency: 'VND';
+  /** ISO 4217 của sự kiện; amount_vnd (tên cũ) tính theo tiền này (F-17). */
+  currency: string;
   needs_review: boolean;
   warnings: string[];
+  /** Có khi số tiền đã được quy đổi từ tiền người nói sang tiền sự kiện (F-17b). */
+  fx?: FxInfo;
 }
 
 export interface SttResult {
@@ -22,7 +28,7 @@ export interface SttProvider {
 
 export interface ExtractionProvider {
   readonly name: string;
-  extract(transcript: string): Promise<Candidate>;
+  extract(transcript: string, ctx?: AmountCtx): Promise<Candidate>;
 }
 
 /** Đọc ảnh phong bì: trả văn bản thô của model (JSON mong đợi; parse phòng thủ ở AiService). */

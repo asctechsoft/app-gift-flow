@@ -26,4 +26,4 @@ Domain API; guest vs đăng nhập thật (cần device attestation nếu giữ 
 | nginx | Chỉ chuyển `/v1/*` và `/health/*` vào Node; header HSTS/nosniff/no-store; ghi đè X-Forwarded-For | |
 
 Quy trình bật App Check: (1) đăng ký SHA-256 của khóa ký + bật Play Integrity API trong Firebase Console; (2) phát hành bản app có gửi token; (3) để `monitor` và xem log `[AppCheck] monitor: ok=... missing=...`; (4) khi tỉ lệ `ok` đủ cao chuyển `enforce`.
-Nên đặt thêm hạn mức chi tiêu (monthly budget) và dùng project key riêng cho GiftFlow ở trang OpenAI.
+Nên đặt thêm hạn mức chi tiêu (monthly budget) và dùng project key riêng cho Gift Voice ở trang OpenAI.

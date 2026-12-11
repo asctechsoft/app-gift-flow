@@ -12,7 +12,7 @@ import { GoogleTokenVerifier } from '../src/modules/auth/google-verifier';
 
 const AUDIO = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypM4A '), Buffer.alloc(64)]);
 
-describe('GiftFlow API (e2e, sql.js in-memory, mock AI)', () => {
+describe('Gift Voice API (e2e, sql.js in-memory, mock AI)', () => {
   let app: INestApplication;
   let http: any;
   const exportDir = fs.mkdtempSync(path.join(os.tmpdir(), 'giftflow-exp-'));
@@ -47,7 +47,6 @@ describe('GiftFlow API (e2e, sql.js in-memory, mock AI)', () => {
       SQLJS_FILE: ':memory:',
       JWT_ACCESS_SECRET: 'e2e-secret-e2e-secret-e2e-secret-123456',
       AI_PROVIDER: 'mock',
-      QUOTA_LIMIT_PER_PERIOD: '5',
       EXPORT_DIR: exportDir,
       THROTTLE_LIMIT: '10000',
       NEW_GUESTS_PER_IP_PER_DAY: '100000',
@@ -81,7 +80,7 @@ describe('GiftFlow API (e2e, sql.js in-memory, mock AI)', () => {
   it('guest auth + me + refresh xoay vòng (dùng lại token cũ bị thu hồi)', async () => {
     const g = await guest();
     const me = await request(http).get('/v1/me').set('Authorization', g.auth).expect(200);
-    expect(me.body.quota).toMatchObject({ limit: 5, used: 0 });
+    expect(me.body.quota).toMatchObject({ limit: 15, used: 0 });
 
     const r1 = await request(http).post('/v1/auth/refresh').send({ refresh_token: g.refresh }).expect(200);
     expect(r1.body.refresh_token).not.toBe(g.refresh);
@@ -193,9 +192,11 @@ describe('GiftFlow API (e2e, sql.js in-memory, mock AI)', () => {
     s = await request(http).get(`/v1/events/${ev}/stats`).set('Authorization', auth).expect(200);
     expect(s.body.confirmed.total_vnd).toBe(2_500_000);
 
-    // 5) quota server-side: limit=5, đã dùng 3 -> 2 lượt nữa rồi 429
+    // 5) quota server-side theo NGÀY (BR-47, gói Free: 15 lượt voice/ngày), đã dùng 3 -> 12 lượt nữa rồi 429
+    // (đặt sẵn đã dùng 14/15 trong DB để khỏi vượt throttle 40 req/phút của voice/segments)
+    const dsq = app.get(require('typeorm').DataSource);
+    await dsq.query("UPDATE usage_quotas SET used = 14 WHERE kind = 'voice' AND owner_id <> '__global__'");
     await voice(auth, ev, randomUUID(), 'Anh Thành mừng một triệu rưỡi').expect(200);
-    await voice(auth, ev, randomUUID(), 'Chị Lan đồng nghiệp một triệu').expect(200);
     const over = await voice(auth, ev, randomUUID(), 'Em Đức bạn thân hai triệu').expect(429);
     expect(over.body.code).toBe('quota_exceeded');
   });
@@ -291,7 +292,7 @@ describe('GiftFlow API (e2e, sql.js in-memory, mock AI)', () => {
         has_amount_text: true,
       });
       const me = await request(http).get('/v1/me').set('Authorization', auth).expect(200);
-      expect(me.body.quota.used).toBe(1);
+      expect(me.body.limits.ai_photo).toMatchObject({ limit: 5, used: 1 }); // ảnh tính riêng, theo ngày
     });
 
     it('không đọc được -> 200 best_name null; tiền tố data: được bỏ qua', async () => {
@@ -585,7 +586,7 @@ describe('GiftFlow API (e2e, sql.js in-memory, mock AI)', () => {
     const ExcelJS = await import('exceljs');
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(dl.body as any);
-    const ws = wb.getWorksheet('GiftFlow')!;
+    const ws = wb.getWorksheet('Gift Voice')!;
     const guests: any[] = [];
     ws.eachRow((row) => guests.push(row.getCell(2).value));
     expect(guests.some((v) => v === "'=HYPERLINK(\"http://evil\")")).toBe(true);
@@ -593,6 +594,41 @@ describe('GiftFlow API (e2e, sql.js in-memory, mock AI)', () => {
     // user khác không tải được
     const other = await guest();
     await request(http).get(exp.body.download_url).set('Authorization', other.auth).expect(404);
+  });
+
+  it('BR-47: giới hạn phong bì Free 30; Free hết 20 ngày dùng thử -> 403 trial_expired; Pro voice không giới hạn', async () => {
+    const { auth } = await guest();
+    const ev = await mkEvent(auth);
+    const put = (n: number) =>
+      request(http).put(`/v1/gifts/${randomUUID()}`).set('Authorization', auth)
+        .send({ event_id: ev, guest_name: `Khách ${n}`, amount_vnd: 100_000 * (n + 1), status: 'confirmed' });
+    for (let i = 0; i < 30; i++) await put(i).expect(200);
+    const over = await put(30).expect(403);
+    expect(over.body.code).toBe('gift_limit_reached');
+
+    const me = await request(http).get('/v1/me').set('Authorization', auth).expect(200);
+    expect(me.body.plan).toBe('free');
+    expect(me.body.trial_expired).toBe(false);
+    expect(me.body.limits).toMatchObject({ max_gifts: 30, ai_photo: { limit: 5 }, ai_voice: { limit: 15 } });
+
+    // Lùi ngày tạo tài khoản 21 ngày -> hết dùng thử: không thêm phong bì, không dùng AI.
+    const ds = app.get(require('typeorm').DataSource);
+    await ds.query('UPDATE users SET created_at = ?', [new Date(Date.now() - 21 * 86400_000).toISOString()]);
+    const expired = await request(http).get('/v1/me').set('Authorization', auth).expect(200);
+    expect(expired.body.trial_expired).toBe(true);
+    expect(expired.body.limits).toMatchObject({ max_gifts: 0, ai_voice: { limit: 0 } });
+    const blocked = await put(31).expect(403);
+    expect(blocked.body.code).toBe('trial_expired');
+    const v = await voice(auth, ev, randomUUID(), 'Anh Nam một triệu').expect(403);
+    expect(v.body.code).toBe('trial_expired');
+
+    // Nâng lên Pro (đặt trực tiếp trong DB): voice không giới hạn, 500 phong bì.
+    await ds.query("UPDATE users SET plan = 'pro'");
+    const pro = await request(http).get('/v1/me').set('Authorization', auth).expect(200);
+    expect(pro.body.limits).toMatchObject({ max_gifts: 500, ai_photo: { limit: 30 }, ai_voice: { limit: -1 } });
+    await voice(auth, ev, randomUUID(), 'Chị Mai hai triệu').expect(200);
+    const after = await request(http).get('/v1/me').set('Authorization', auth).expect(200);
+    expect(after.body.limits.ai_voice.used).toBe(0); // không đếm theo ngày vì không giới hạn
   });
 
   it('PII: audit log không chứa tên khách', async () => {
@@ -640,10 +676,19 @@ describe('GiftFlow API (e2e, sql.js in-memory, mock AI)', () => {
       .send({ event_id: ev, guest_name: 'Chị Lan', amount_vnd: 1_000_000, status: 'confirmed' })
       .expect(200);
 
+    // Guest tạo cách đây 15 ngày: đăng nhập Google không làm mới 20 ngày dùng thử (tính từ tài khoản sớm nhất).
+    const dsg = app.get(require('typeorm').DataSource);
+    const fifteenAgo = new Date(Date.now() - 15 * 86400_000).toISOString();
+    await dsg.query("UPDATE users SET created_at = ? WHERE auth_provider = 'guest'", [fifteenAgo]);
+
     const idToken = 'a'.repeat(120);
     const r = await request(http).post('/v1/auth/google').set('Authorization', g.auth).send({ id_token: idToken }).expect(200);
     expect(r.body.display_name).toBe('Minh');
     const gAuth = `Bearer ${r.body.access_token}`;
+    const meG = await request(http).get('/v1/me').set('Authorization', gAuth).expect(200);
+    const left = (new Date(meG.body.trial_ends_at).getTime() - Date.now()) / 86400_000;
+    expect(left).toBeGreaterThan(4);
+    expect(left).toBeLessThan(5.1);
     const stats = await request(http).get(`/v1/events/${ev}/stats`).set('Authorization', gAuth).expect(200);
     expect(stats.body.confirmed.total_vnd).toBe(1_000_000);
 

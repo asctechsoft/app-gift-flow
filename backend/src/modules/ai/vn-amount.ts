@@ -73,7 +73,7 @@ function numericValue(f: string): { v: number; absolute: boolean } {
   return { v: Number.isFinite(v) ? v : 0, absolute: v >= 1000 };
 }
 
-function evalRun(run: Tok[]): { value: number; ambiguous: boolean } {
+function evalRun(run: Tok[], bareExact = false): { value: number; ambiguous: boolean } {
   let total = 0;
   let cur = 0;
   let digit: number | null = null;
@@ -128,6 +128,9 @@ function evalRun(run: Tok[]): { value: number; ambiguous: boolean } {
       } else total += cur;
     } else if (absolute) {
       total += cur;
+    } else if (bareExact) {
+      // Tiền không phải VND/IDR (F-17): số trần là đúng số đơn vị tiền, không nhân nghìn.
+      total = cur;
     } else if (cur >= 10 && cur < 1000) {
       // Mặc định VND: số trần 10..999 không đơn vị = nghìn đồng (500 -> 500.000đ, 20 -> 20.000đ).
       total = cur * 1000;
@@ -143,7 +146,7 @@ function evalRun(run: Tok[]): { value: number; ambiguous: boolean } {
  * Phân tích số tiền tiếng Việt: "hai triệu rưỡi" -> 2.500.000, "500k" -> 500.000,
  * "năm trăm" -> ambiguous (không đoán). Tách khỏi LLM để cross-check server-side.
  */
-export function parseVnAmount(text: string): AmountParse {
+export function parseVnAmount(text: string, opts: { bareExact?: boolean } = {}): AmountParse {
   const raw = text.trim().split(/\s+/).filter(Boolean);
   const toks: Tok[] = [];
   raw.forEach((r, idx) => {
@@ -189,7 +192,7 @@ export function parseVnAmount(text: string): AmountParse {
     return { amount: null, ambiguous: false, multiple: false, startToken: null };
   }
   const last = amountRuns[amountRuns.length - 1];
-  const { value, ambiguous } = evalRun(last);
+  const { value, ambiguous } = evalRun(last, opts.bareExact === true);
   return {
     amount: ambiguous || value <= 0 ? null : value,
     ambiguous,

@@ -6,6 +6,7 @@ import '../../controller/event_controller.dart';
 import '../../models/data_models/gift_record.dart';
 import '../../repository/gift_repository.dart';
 import '../../services/application/export_service.dart';
+import '../../utils/analytics.dart';
 import '../../utils/date_fmt.dart';
 import '../../utils/money.dart';
 import '../../utils/toast_utils.dart';
@@ -98,7 +99,7 @@ class _ExportScreenState extends State<ExportScreen> {
         columns: _cols,
         includePending: _includePending,
         labels: {
-          'sheet': 'GiftFlow',
+          'sheet': 'Gift Voice',
           'no': 'export_col_no'.tr,
           'guest': 'field_guest'.tr,
           'amount': 'field_amount'.tr,
@@ -134,7 +135,15 @@ class _ExportScreenState extends State<ExportScreen> {
         !_cols.side &&
         !_cols.note;
     return GradientScaffold(
-      appBar: AppHeader(title: 'export_title'.tr),
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(60),
+        child: SafeArea(
+          bottom: false,
+          child: _topBar(
+            canExport: ev != null && _preview.isNotEmpty && !noCol,
+          ),
+        ),
+      ),
       body: SafeArea(
         child: ev == null
             ? EmptyState(
@@ -209,7 +218,10 @@ class _ExportScreenState extends State<ExportScreen> {
                               : 'range_custom'.tr,
                         ),
                         selected: _range == _Range.custom,
-                        onSelected: (_) => _pickRange(),
+                        onSelected: (_) {
+                          Analytics.buttonTap('export', 'range_custom');
+                          _pickRange();
+                        },
                         showCheckmark: false,
                         selectedColor: AppColors.primary,
                         backgroundColor: AppColors.chip,
@@ -232,6 +244,7 @@ class _ExportScreenState extends State<ExportScreen> {
                       title: Text('export_include_pending'.tr),
                       subtitle: Text('export_include_pending_note'.tr),
                       onChanged: (v) {
+                        Analytics.buttonTap('export', 'include_pending');
                         setState(() => _includePending = v);
                         _refresh();
                       },
@@ -262,13 +275,6 @@ class _ExportScreenState extends State<ExportScreen> {
                       icon: Icons.error_outline_rounded,
                     ),
                   ],
-                  const SizedBox(height: 20),
-                  PrimaryButton(
-                    label: 'export_button'.tr,
-                    icon: Icons.download_rounded,
-                    loading: _busy,
-                    onPressed: (_preview.isEmpty || noCol) ? null : _export,
-                  ),
                   if (_preview.isEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 10),
@@ -284,10 +290,66 @@ class _ExportScreenState extends State<ExportScreen> {
     );
   }
 
+  /// Hàng tiêu đề: nút quay lại sát tiêu đề (giống các màn khác) + nút Xuất file ở bên phải,
+  /// để người dùng không phải cuộn xuống cuối mới thấy nút.
+  Widget _topBar({required bool canExport}) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 4, 16, 0),
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: 'back'.tr,
+              icon: const Icon(Icons.arrow_back_rounded),
+              onPressed: Get.back,
+            ),
+            Expanded(
+              child: Text(
+                'export_title'.tr,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.icon(
+              onPressed: (!canExport || _busy)
+                  ? null
+                  : () {
+                      Analytics.buttonTap('export', 'export');
+                      _export();
+                    },
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(0, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+              ),
+              icon: _busy
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.download_rounded, size: 18),
+              label: Text('export_button'.tr),
+            ),
+          ],
+        ),
+      );
+
   Widget _check(String label, bool v, ValueChanged<bool> on) =>
       CheckboxListTile(
         value: v,
-        onChanged: (x) => on(x ?? false),
+        onChanged: (x) {
+          Analytics.buttonTap('export', 'column_toggle');
+          on(x ?? false);
+        },
         title: Text(label),
         activeColor: AppColors.primary,
         controlAffinity: ListTileControlAffinity.leading,
@@ -298,6 +360,7 @@ class _ExportScreenState extends State<ExportScreen> {
         label: Text(label),
         selected: _range == r,
         onSelected: (_) {
+          if (_range != r) Analytics.buttonTap('export', 'range_${r.name}');
           setState(() => _range = r);
           _refresh();
         },

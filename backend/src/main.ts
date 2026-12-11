@@ -12,7 +12,7 @@ async function bootstrap() {
   if (cfg.docsEnabled) setupSwagger(app);
   await app.listen(cfg.port, '0.0.0.0');
   new Logger('Bootstrap').log(
-    `GiftFlow API :${cfg.port} env=${cfg.nodeEnv} db=${cfg.dbType} ai=${cfg.aiProvider}${cfg.docsEnabled ? ' docs=/docs' : ''}`,
+    `Gift Voice API :${cfg.port} env=${cfg.nodeEnv} db=${cfg.dbType} ai=${cfg.aiProvider}${cfg.docsEnabled ? ' docs=/docs' : ''}`,
   );
 }
 bootstrap().catch((e) => {

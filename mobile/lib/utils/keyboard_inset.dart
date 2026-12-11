@@ -14,8 +14,11 @@ double effectiveKeyboardInset({
 }) {
   if (inset <= 0) return 0;
   if (baselineHeight == null) return inset;
-  final shrink = (baselineHeight - windowHeight).clamp(0.0, inset);
-  return inset - shrink;
+  final shrink = baselineHeight - windowHeight;
+  // Chỉ thay đổi nhỏ (vd. thanh điều hướng hiện/ẩn) -> cửa sổ KHÔNG bị bàn phím thu nhỏ.
+  if (shrink < inset * 0.5) return inset;
+  // Cửa sổ đã co vì bàn phím (có thể kèm thanh điều hướng hiện lại): trừ phần đã co.
+  return (inset - shrink).clamp(0.0, inset);
 }
 
 /// Theo dõi chiều cao cửa sổ khi bàn phím đóng và sửa `viewInsets` của [MediaQueryData].
@@ -34,7 +37,14 @@ class KeyboardInsetFix {
   static MediaQueryData apply(MediaQueryData mq) {
     final inset = mq.viewInsets.bottom;
     if (inset <= 0) {
-      _baselineHeight = mq.size.height;
+      // Giữ chiều cao LỚN NHẤT đã thấy (cùng chiều ngang): trên một số máy cửa sổ đã co lại
+      // một khung hình TRƯỚC khi viewInsets báo bàn phím; ghi đè mốc bằng chiều cao đã co
+      // sẽ làm bản sửa không còn tác dụng. Đổi chiều ngang (xoay) thì lấy mốc mới.
+      if (_baselineWidth != mq.size.width ||
+          _baselineHeight == null ||
+          mq.size.height > _baselineHeight!) {
+        _baselineHeight = mq.size.height;
+      }
       _baselineWidth = mq.size.width;
       return mq;
     }

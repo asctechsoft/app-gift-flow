@@ -4,11 +4,16 @@
 class AppConfig {
   AppConfig._();
 
-  static const String appName = 'GiftFlow AI';
+  static const String appName = 'Gift Voice';
   static const String androidPackage = 'com.asc.gift_flow';
   static const String playStoreUrl =
       'https://play.google.com/store/apps/details?id=$androidPackage';
-  static const String supportEmail = 'asctechsoft888@gmail.com';
+  /// Chính sách quyền riêng tư trên website AscTechSoft (cùng mẫu với Muvik: /privacy/policy-<app>).
+  static const String privacyPolicyUrl = 'https://asctechsoft.com/privacy/policy-giftflowai';
+  /// Product id đăng ký trên Google Play Console (phải khớp PLAY_BASIC_PRODUCT_ID / PLAY_PRO_PRODUCT_ID của backend).
+  static const String playBasicProductId = 'giftflow_basic_monthly';
+  static const String playProProductId = 'giftflow_pro_monthly';
+  static const String supportEmail = 'contact.support@asctechsoft.com';
 
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',

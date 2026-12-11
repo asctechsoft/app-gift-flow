@@ -1,7 +1,9 @@
+import '../../controller/settings_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../controller/invitation_controller.dart';
+import '../../utils/analytics.dart';
 import '../../utils/money.dart';
 import '../../values/app_colors.dart';
 import '../../values/route_name.dart';
@@ -19,7 +21,10 @@ class InvitationEntryCard extends StatelessWidget {
       final n = s.next;
       final days = n?.daysUntil(DateTime.now());
       return SoftCard(
-        onTap: () => Get.toNamed(RouteName.invitations),
+        onTap: () {
+          Analytics.buttonTap('home', 'invitations_card');
+          Get.toNamed(RouteName.invitations);
+        },
         child: Row(
           children: [
             Container(
@@ -52,7 +57,7 @@ class InvitationEntryCard extends StatelessWidget {
                   ),
                   if (s.upcomingPlannedVnd > 0)
                     Text(
-                      '${'inv_kpi_planned'.tr}: ${Money.format(s.upcomingPlannedVnd)}',
+                      '${'inv_kpi_planned'.tr}: ${Money.format(s.upcomingPlannedVnd, currency: Get.find<SettingsController>().defaultCurrency)}',
                       style: const TextStyle(
                         color: AppColors.primary,
                         fontWeight: FontWeight.w700,

@@ -17,14 +17,33 @@ sys.path.insert(0, os.path.dirname(__file__))
 import build_helper  # noqa: E402
 
 
+SAMPLE_ADMOB_APP_ID = "ca-app-pub-3940256099942544~3347511713"
+
+
+def admob_app_id():
+    """App ID AdMob thật: biến môi trường ADMOB_APP_ID hoặc dòng ADMOB_APP_ID=... trong android/gradle.properties."""
+    value = os.environ.get("ADMOB_APP_ID", "").strip()
+    props = os.path.join("android", "gradle.properties")
+    if not value and os.path.exists(props):
+        for line in open(props, encoding="utf-8"):
+            if line.strip().startswith("ADMOB_APP_ID="):
+                value = line.split("=", 1)[1].strip()
+    return value
+
+
 def build_aab():
+    app_id = admob_app_id()
+    if not app_id or app_id == SAMPLE_ADMOB_APP_ID or "~" not in app_id:
+        sys.exit("Thiếu AdMob App ID thật (ca-app-pub-XXXX~YYYY): đặt ADMOB_APP_ID=... trong android/gradle.properties "
+                 "hoặc biến môi trường ADMOB_APP_ID. Không build bản store với App ID mẫu.")
+    if not os.path.exists(os.path.join("android", "key.properties")):
+        sys.exit("Thiếu android/key.properties (khóa ký store): bundle ký khóa debug sẽ bị Play từ chối.")
+    os.environ["ORG_GRADLE_PROJECT_ADMOB_APP_ID"] = app_id  # gradle đọc qua findProperty("ADMOB_APP_ID")
     build = build_helper.Build()
     build_helper.bump_version(build)
     flutter = shutil.which("flutter")
     if not flutter:
         sys.exit("'flutter' not found in PATH")
-    if not os.path.exists(os.path.join("android", "key.properties")):
-        print("WARNING: android/key.properties missing - bundle is debug-signed.")
     cmd = [
         flutter, "build", "appbundle", "--flavor", "product", "--release",
         "--build-name", build.version_name, "--build-number", build.build_number,

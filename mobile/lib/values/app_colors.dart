@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Design tokens GiftFlow AI - một nguồn duy nhất cho màu (sáng + tối).
+/// Design tokens Gift Voice - một nguồn duy nhất cho màu (sáng + tối).
 ///
 /// Giao diện hiện tại được chọn bằng [dark] (do ThemeService đặt khi khởi động / đổi chế độ);
 /// sau đó cả cây widget được dựng lại nên các getter bên dưới trả về bảng màu mới.
@@ -35,6 +35,23 @@ class AppColors {
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
+
+  /// Thẻ gợi ý (Mẹo sử dụng / Xem thống kê): nền tím nhạt ở sáng, tím đậm ở tối để chữ đọc được.
+  static LinearGradient get tipGradient => LinearGradient(
+        colors: dark
+            ? const [Color(0xFF2E2552), Color(0xFF3A2E66)]
+            : const [Color(0xFFEBDDFF), Color(0xFFDCCBFB)],
+      );
+
+  /// Thẻ tổng hợp (Phong bì / Khách / Tổng tiền): tím nhạt ở sáng, tím đậm ở tối.
+  static LinearGradient get summaryGradient => LinearGradient(
+        colors: dark
+            ? const [Color(0xFF2B2250), Color(0xFF352961)]
+            : const [Color(0xFFEFE4FF), Color(0xFFE2D2FC)],
+      );
+
+  /// Nút tròn chứa mũi tên trên thẻ gợi ý.
+  static Color get tipButtonBg => _p(const Color(0xFFFFFFFF), const Color(0xFF4A3B80));
 
   static LinearGradient get screenGradient => dark
       ? const LinearGradient(

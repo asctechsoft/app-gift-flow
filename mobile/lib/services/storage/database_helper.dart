@@ -30,6 +30,11 @@ class DatabaseHelper {
           await d.execute(Schema.createPlanGuests);
           await d.execute(Schema.idxPlanGuests);
         }
+        if (from < 5) {
+          await d.execute(Schema.migrateV5EventCurrency);
+          // from < 4: bảng lời mời vừa được tạo ở trên với sẵn cột currency, không ALTER lần nữa.
+          if (from >= 4) await d.execute(Schema.migrateV5InvitationCurrency);
+        }
       },
       onCreate: (d, v) async {
         await d.execute(Schema.createEvents);

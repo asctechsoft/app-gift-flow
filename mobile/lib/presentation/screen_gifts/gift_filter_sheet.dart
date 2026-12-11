@@ -1,11 +1,14 @@
+import 'package:asc_common/asc_common.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../common_components/sheet_limit.dart';
 import '../../controller/gift_list_controller.dart';
 import '../../models/ui_models/gift_status.dart';
 import '../../repository/gift_filter.dart';
+import '../../utils/analytics.dart';
 import '../../utils/money.dart';
 import '../../utils/toast_utils.dart';
 import '../../values/app_colors.dart';
@@ -15,13 +18,13 @@ import '../common_components/ui_kit.dart';
 
 /// Bottom sheet "Bộ lọc": loại giao dịch, loại sự kiện, thời gian, khoảng tiền.
 Future<void> showGiftFilterSheet(GiftListController c) => Get.bottomSheet(
-  _FilterSheet(c),
-  isScrollControlled: true,
-  backgroundColor: AppColors.background,
-  shape: const RoundedRectangleBorder(
-    borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-  ),
-);
+      SheetLimit(child: _FilterSheet(c)),
+      isScrollControlled: true,
+      backgroundColor: AppColors.background,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+    );
 
 enum _Range { all, d7, d30, year, custom }
 
@@ -126,8 +129,8 @@ class _FilterSheetState extends State<_FilterSheet> {
           builder: (ctx, child) => Theme(
             data: Theme.of(ctx).copyWith(
               colorScheme: Theme.of(ctx).colorScheme.copyWith(
-                primary: AppColors.primary,
-              ),
+                    primary: AppColors.primary,
+                  ),
             ),
             child: child!,
           ),
@@ -145,6 +148,7 @@ class _FilterSheetState extends State<_FilterSheet> {
   }
 
   void _reset() {
+    Analytics.giftFilterReset();
     _min.clear();
     _max.clear();
     _range = _Range.all;
@@ -167,17 +171,18 @@ class _FilterSheetState extends State<_FilterSheet> {
       Toast.show('filter_amount_invalid'.tr);
       return;
     }
+    Analytics.giftFilterApply();
     widget.c.setFilter(_f);
     Get.back();
   }
 
   String _rangeLabel(_Range r) => switch (r) {
-    _Range.all => 'filter_time_all'.tr,
-    _Range.d7 => 'filter_time_7'.tr,
-    _Range.d30 => 'filter_time_30'.tr,
-    _Range.year => 'filter_time_year'.tr,
-    _Range.custom => 'filter_time_custom'.tr,
-  };
+        _Range.all => 'filter_time_all'.tr,
+        _Range.d7 => 'filter_time_7'.tr,
+        _Range.d30 => 'filter_time_30'.tr,
+        _Range.year => 'filter_time_year'.tr,
+        _Range.custom => 'filter_time_custom'.tr,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -185,9 +190,8 @@ class _FilterSheetState extends State<_FilterSheet> {
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: h * 0.92),
       child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-        ),
+        padding: EdgeInsets.zero,
+        // Get.bottomSheet đã nâng sheet lên đúng bằng bàn phím: không cộng viewInsets lần nữa.
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -265,24 +269,24 @@ class _FilterSheetState extends State<_FilterSheet> {
   }
 
   Widget _section(String title, Widget child) => SoftCard(
-    padding: const EdgeInsets.all(14),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+            ),
+            const SizedBox(height: 10),
+            child,
+          ],
         ),
-        const SizedBox(height: 10),
-        child,
-      ],
-    ),
-  );
+      );
 
   Widget _eventList() {
     Widget row(String? type, IconData icon, String label) {
       final sel = _f.eventType == type;
-      return GestureDetector(
+      return AppTouchable(borderRadius: BorderRadius.circular(12), 
         onTap: () => _update(_f.copyWith(eventType: type)),
         child: Container(
           margin: const EdgeInsets.only(bottom: 4),
@@ -342,14 +346,15 @@ class _FilterSheetState extends State<_FilterSheet> {
     ];
     Widget chip(String label, String? value) {
       final sel = _f.relationship == value;
-      return GestureDetector(
+      return AppTouchable(borderRadius: BorderRadius.circular(20), 
         onTap: () => _update(_f.copyWith(relationship: value)),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           decoration: BoxDecoration(
             color: sel ? AppColors.primary : AppColors.surface,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: sel ? AppColors.primary : AppColors.border),
+            border:
+                Border.all(color: sel ? AppColors.primary : AppColors.border),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -384,54 +389,58 @@ class _FilterSheetState extends State<_FilterSheet> {
   }
 
   Widget _timeChips() => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    children: [
-      for (final r in _Range.values)
-        GestureDetector(
-          onTap: () => _setRange(r),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            decoration: BoxDecoration(
-              color: _range == r ? AppColors.chip : AppColors.surface,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: _range == r ? AppColors.primary : AppColors.border,
-                width: _range == r ? 1.5 : 1,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (r == _Range.custom) ...[
-                  const Icon(Icons.calendar_today_outlined,
-                      size: 14, color: AppColors.primary),
-                  const SizedBox(width: 6),
-                ],
-                Text(
-                  r == _Range.custom && _range == r && _f.from != null
-                      ? '${_f.from!.day}/${_f.from!.month} - ${_f.to?.day}/${_f.to?.month}'
-                      : _rangeLabel(r),
-                  style: TextStyle(
-                    color: _range == r ? AppColors.primary : AppColors.text,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final r in _Range.values)
+            AppTouchable(borderRadius: BorderRadius.circular(20), 
+              onTap: () => _setRange(r),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                decoration: BoxDecoration(
+                  color: _range == r ? AppColors.chip : AppColors.surface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: _range == r ? AppColors.primary : AppColors.border,
+                    width: _range == r ? 1.5 : 1,
                   ),
                 ),
-              ],
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (r == _Range.custom) ...[
+                      const Icon(Icons.calendar_today_outlined,
+                          size: 14, color: AppColors.primary),
+                      const SizedBox(width: 6),
+                    ],
+                    Text(
+                      r == _Range.custom && _range == r && _f.from != null
+                          ? '${_f.from!.day}/${_f.from!.month} - ${_f.to?.day}/${_f.to?.month}'
+                          : _rangeLabel(r),
+                      style: TextStyle(
+                        color: _range == r ? AppColors.primary : AppColors.text,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        ),
-    ],
-  );
+        ],
+      );
 
   Widget _amountRow() => Row(
-    children: [
-      Expanded(child: _amountField('filter_from'.tr, _min, '0 ${Money.suffix}')),
-      const SizedBox(width: 12),
-      Expanded(child: _amountField('filter_to'.tr, _max, Money.format(100000000))),
-    ],
-  );
+        children: [
+          Expanded(
+              child: _amountField('filter_from'.tr, _min, '0 ${Money.suffix}')),
+          const SizedBox(width: 12),
+          Expanded(
+              child:
+                  _amountField('filter_to'.tr, _max, Money.format(100000000))),
+        ],
+      );
 
   Widget _amountField(String label, TextEditingController c, String hint) =>
       Column(

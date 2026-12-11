@@ -237,6 +237,65 @@ describe('Đọc tên phong bì (parseEnvelopeOutput / normalizeImageBase64)', (
     });
     const svc = new EnvelopeService(failing, quotas as any, cfg);
     await expect(svc.read('u', { image_base64: Buffer.alloc(10).toString('base64') })).rejects.toMatchObject({ status: 502 });
-    expect(quotas.release).toHaveBeenCalledWith('u');
+    expect(quotas.release).toHaveBeenCalledWith('u', 'photo');
+  });
+});
+
+describe('F-17 đa tiền tệ / đa ngôn ngữ', () => {
+  const t = (text: string, locale: string, currency: string) => ai.processText(text, { locale, currency }).then((r) => r.candidate);
+
+  it('en + USD: twenty dollars = 20, tiền USD', async () => {
+    const c = await t('Uncle Tom twenty dollars', 'en-US', 'USD');
+    expect(c).toMatchObject({ amount_vnd: 20, currency: 'USD', needs_review: false });
+  });
+  it('ko + KRW: 삼만 원 = 30000', async () => {
+    const c = await t('김민수 삼만 원', 'ko-KR', 'KRW');
+    expect(c).toMatchObject({ amount_vnd: 30000, currency: 'KRW', needs_review: false });
+  });
+  it('nói tiền khác tiền sự kiện -> currency_mismatch, giữ số, cần duyệt', async () => {
+    const c = await t('Tom twenty dollars', 'en', 'KRW');
+    expect(c.amount_vnd).toBe(20);
+    expect(c.warnings).toContain('currency_mismatch');
+    expect(c.needs_review).toBe(true);
+  });
+  it('vượt mức tối đa theo tiền tệ -> amount_out_of_range', async () => {
+    const c = await t('Tom 5 million dollars', 'en', 'USD');
+    expect(c.amount_vnd).toBeNull();
+    expect(c.warnings).toContain('amount_out_of_range');
+  });
+  it('client không gửi locale/currency: như cũ (vi/VND)', async () => {
+    const r = await ai.processText('Anh Hùng năm trăm');
+    expect(r.candidate).toMatchObject({ amount_vnd: 500_000, currency: 'VND' });
+  });
+});
+
+describe('F-17 nói lệch tiền / lệch ngôn ngữ + prompt LLM', () => {
+  const t = (text: string, locale: string, currency: string) => ai.processText(text, { locale, currency }).then((r) => r.candidate);
+  it('app vi, sự kiện VND, nói "hai mươi đô la" -> cảnh báo, buộc duyệt, không quy đổi', async () => {
+    const c = await t('Anh Nam hai mươi đô la', 'vi', 'VND');
+    expect(c.warnings).toContain('currency_mismatch');
+    expect(c.needs_review).toBe(true);
+    expect(c.currency).toBe('VND');
+  });
+  it('app vi, sự kiện USD, "hai mươi đô la" = 20 USD', async () => {
+    const c = await t('Anh Nam hai mươi đô la', 'vi', 'USD');
+    expect(c).toMatchObject({ amount_vnd: 20, currency: 'USD', needs_review: false });
+  });
+  it('"năm trăm yên" (có dấu) khi sự kiện VND -> currency_mismatch', async () => {
+    const c = await t('Anh Nam năm trăm yên', 'vi', 'VND');
+    expect(c.warnings).toContain('currency_mismatch');
+  });
+  it('sự kiện JPY, "năm trăm yên" = 500 JPY không cảnh báo', async () => {
+    const c = await t('Anh Nam năm trăm yên', 'vi', 'JPY');
+    expect(c).toMatchObject({ amount_vnd: 500, currency: 'JPY', needs_review: false });
+  });
+  it('prompt: vi+VND có luật currency_mismatch; ngôn ngữ khác có tiền sự kiện + luật số trần', () => {
+    const { systemPromptFor } = require('./providers');
+    expect(systemPromptFor({ locale: 'vi', currency: 'VND' })).toContain('currency_mismatch');
+    const p = systemPromptFor({ locale: 'en-US', currency: 'USD' });
+    expect(p).toContain('"USD"');
+    expect(p).toContain('currency_mismatch');
+    expect(p).toContain('exact amount in units');
+    expect(systemPromptFor({ locale: 'ko', currency: 'VND' })).toContain('thousands');
   });
 });

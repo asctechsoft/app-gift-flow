@@ -1,6 +1,6 @@
-# GiftFlow AI (Flutter app)
+# Gift Voice (Flutter app)
 
-Quản lý tiền mừng cưới bằng giọng nói. Theo `GiftFlow_AI_Implementation_Blueprint_v1.docx`.
+Quản lý tiền mừng cưới bằng giọng nói. Theo `GiftVoice_AI_Implementation_Blueprint_v1.docx`.
 
 **Kiến trúc** (cùng kiểu `music_asc`): GetX + sqflite + SharedPreferences + XML strings (`lib/xml_strings`), dùng package chung `../asc_common` (path dependency).
 `lib/`: `configs/ values/ models/ controller/ repository/ services/{storage,application}/ utils/ presentation/`.

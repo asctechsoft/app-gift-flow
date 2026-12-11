@@ -12,12 +12,14 @@ import { QuotasService } from '../quotas/quotas.service';
 import { sniffAudioMime } from './audio-sniff';
 import { VoiceSegmentDto } from './voice.dto';
 
+import type { FxInfo } from '../ai/fx.service';
+
 export interface VoiceResponse {
   request_id: string;
   job_id: string;
   state: 'confirmed' | 'pending_review' | 'failed';
   transcript: string;
-  candidate: { guest_name: string | null; relationship_label: string | null; amount_vnd: number | null };
+  candidate: { guest_name: string | null; relationship_label: string | null; amount_vnd: number | null; fx?: FxInfo };
   warnings: string[];
   duplicate_candidates: Array<{ gift_id: string; guest_name: string; amount_vnd: number }>;
 }
@@ -62,7 +64,7 @@ export class VoiceService {
     if (event.status === 'closed') throw conflict('event_closed', 'Sự kiện đã đóng');
 
     // ---- BR12: quota phía server, trừ nguyên tử ----
-    await this.quotas.reserve(ownerId);
+    await this.quotas.reserve(ownerId, 'voice');
 
     let job: VoiceJob;
     try {
@@ -81,16 +83,17 @@ export class VoiceService {
       );
     } catch {
       // request đồng thời cùng request_id: trả quota và để client thử lại
-      await this.quotas.release(ownerId);
+      await this.quotas.release(ownerId, 'voice');
       throw conflict('processing', 'Yêu cầu này đang được xử lý, hãy thử lại sau ít giây');
     }
 
     let outcome;
     try {
-      outcome = fromText ? await this.ai.processText(text) : await this.ai.process(file!.buffer, mime, dto.transcript_hint);
+      const ctx = { locale: dto.locale, currency: event.currency };
+      outcome = fromText ? await this.ai.processText(text, ctx) : await this.ai.process(file!.buffer, mime, dto.transcript_hint, ctx);
     } catch (e) {
       this.log.warn(`AI provider failed for job ${job.id}: ${(e as Error).message}`);
-      await this.quotas.release(ownerId); // lỗi nhà cung cấp: không tính lượt
+      await this.quotas.release(ownerId, 'voice'); // lỗi nhà cung cấp: không tính lượt
       job.state = 'failed';
       await this.jobs.save(job);
       throw new AppError(502, 'provider_error', 'Dịch vụ nhận dạng giọng nói tạm thời lỗi, hãy thử lại');
@@ -136,6 +139,7 @@ export class VoiceService {
         guest_name: candidate.guest_name,
         relationship_label: candidate.relationship_label,
         amount_vnd: candidate.amount_vnd,
+        ...(candidate.fx ? { fx: candidate.fx } : {}),
       },
       warnings,
       duplicate_candidates: dups.map((d) => ({ gift_id: d.id, guest_name: d.guestName, amount_vnd: d.amountVnd })),

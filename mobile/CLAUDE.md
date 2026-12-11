@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guidance for Claude Code in this folder (Flutter app `gift_flow`, GiftFlow AI). Same ASC base
+Guidance for Claude Code in this folder (Flutter app `gift_flow`, Gift Voice). Same ASC base
 and build tooling as `music_asc/muvik`.
 
 ## Commands

@@ -19,7 +19,7 @@ void main() {
       expect(effectiveKeyboardInset(inset: 300, windowHeight: 500, baselineHeight: 800), 0);
     });
 
-    test('thu nhỏ một phần -> chỉ trừ phần đã thu nhỏ', () {
+    test('thu nhỏ một phần (từ nửa bàn phím trở lên) -> chỉ trừ phần đã thu nhỏ', () {
       expect(effectiveKeyboardInset(inset: 300, windowHeight: 650, baselineHeight: 800), 150);
     });
 
@@ -40,6 +40,22 @@ void main() {
     test('ghi nhớ chiều cao lúc đóng bàn phím rồi sửa inset khi mở', () {
       expect(KeyboardInsetFix.apply(mq(800, 0)).viewInsets.bottom, 0);
       expect(KeyboardInsetFix.apply(mq(500, 300)).viewInsets.bottom, 0);
+    });
+
+    test('cửa sổ co lại TRƯỚC khi viewInsets báo bàn phím -> vẫn sửa đúng', () {
+      KeyboardInsetFix.apply(mq(800, 0));
+      KeyboardInsetFix.apply(mq(500, 0)); // co trước, inset còn 0
+      expect(KeyboardInsetFix.apply(mq(500, 300)).viewInsets.bottom, 0);
+    });
+
+    test('thanh điều hướng hiện lại cùng lúc với bàn phím -> inset hiệu lực 0', () {
+      KeyboardInsetFix.apply(mq(800, 0));
+      expect(KeyboardInsetFix.apply(mq(452, 300)).viewInsets.bottom, 0);
+    });
+
+    test('chỉ thanh điều hướng đổi (48px) mà bàn phím không co cửa sổ -> giữ inset', () {
+      KeyboardInsetFix.apply(mq(800, 0));
+      expect(KeyboardInsetFix.apply(mq(752, 300)).viewInsets.bottom, 300);
     });
 
     test('bàn phím mở mà cửa sổ không thu nhỏ (edge-to-edge) -> giữ inset', () {

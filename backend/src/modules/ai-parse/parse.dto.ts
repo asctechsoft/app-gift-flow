@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 
 export class ParseGiftDto {
   @ApiProperty() @IsUUID() event_id: string;
@@ -13,4 +13,10 @@ export class ParseGiftDto {
   @MinLength(2)
   @MaxLength(500)
   text: string;
+
+  @ApiPropertyOptional({ description: 'Ngôn ngữ nói (BCP-47: vi, en-US, ko-KR...). Thiếu = vi.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  locale?: string;
 }

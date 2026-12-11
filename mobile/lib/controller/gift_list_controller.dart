@@ -161,7 +161,7 @@ class GiftListController extends GetxController {
         skipped++;
         continue;
       }
-      await _gifts.confirm(g);
+      await _gifts.confirm(g, bulk: true);
       ok++;
     }
     selected.clear();
@@ -173,7 +173,7 @@ class GiftListController extends GetxController {
   Future<List<String>> deleteSelected() async {
     final ids = selectedGifts.map((g) => g.id).toList();
     for (final id in ids) {
-      await _gifts.delete(id);
+      await _gifts.delete(id, bulk: true);
     }
     selected.clear();
     await reload();

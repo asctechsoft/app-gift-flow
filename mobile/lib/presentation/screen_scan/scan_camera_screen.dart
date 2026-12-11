@@ -1,3 +1,4 @@
+import 'package:asc_common/asc_common.dart';
 import 'dart:async';
 
 import 'package:camera/camera.dart';
@@ -7,6 +8,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../../controller/envelope_scan_controller.dart';
 import '../../utils/scan_crop.dart';
+import '../../utils/analytics.dart';
 import '../../utils/toast_utils.dart';
 import '../../values/app_colors.dart';
 import '../../values/route_name.dart';
@@ -128,6 +130,7 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    Analytics.scanStart('camera');
     _scan.reset();
     _start();
   }
@@ -224,6 +227,7 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
   }
 
   Future<void> _toggleFlash() async {
+    Analytics.buttonTap('scan', 'flash');
     final c = _cam;
     if (c == null || !c.value.isInitialized) return;
     if (!_canFlash) {
@@ -241,6 +245,7 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
 
   Future<void> _switchCamera() async {
     if (_cams.length < 2 || _opening || _shooting) return;
+    Analytics.buttonTap('scan', 'flip_camera');
     final next = nextCameraIndex(_cams.map((c) => c.lensDirection).toList(), _idx);
     if (next == _idx) return;
     _idx = next;
@@ -267,6 +272,7 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
   Future<void> _shoot() async {
     final c = _cam;
     if (c == null || !c.value.isInitialized || _shooting || _scan.busy.value) return;
+    Analytics.buttonTap('scan', 'shoot');
     setState(() => _shooting = true);
     try {
       final f = await c.takePicture();
@@ -346,7 +352,7 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
     );
   }
 
-  Widget _circle(IconData i, VoidCallback? onTap, {bool active = false}) => GestureDetector(
+  Widget _circle(IconData i, VoidCallback? onTap, {bool active = false}) => AppTouchable(borderRadius: BorderRadius.circular(60), 
     onTap: onTap,
     child: Container(
       width: 46,
@@ -367,7 +373,10 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
         IconButton(
           tooltip: 'back'.tr,
           icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
-          onPressed: Get.back,
+          onPressed: () {
+            Analytics.buttonTap('scan', 'back');
+            Get.back();
+          },
         ),
         Expanded(
           child: Text(
@@ -422,7 +431,7 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
 
   Widget _modeToggle() {
     Widget seg(String label, IconData i, bool on, VoidCallback onTap) => Expanded(
-      child: GestureDetector(
+      child: AppTouchable(borderRadius: BorderRadius.circular(22), 
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
@@ -452,8 +461,14 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
       ),
       child: Row(
         children: [
-          seg('scan_mode_auto'.tr, Icons.auto_awesome_rounded, _auto, () => setState(() => _auto = true)),
-          seg('scan_mode_manual'.tr, Icons.photo_camera_outlined, !_auto, () => setState(() => _auto = false)),
+          seg('scan_mode_auto'.tr, Icons.auto_awesome_rounded, _auto, () {
+            if (!_auto) Analytics.buttonTap('scan', 'mode_auto');
+            setState(() => _auto = true);
+          }),
+          seg('scan_mode_manual'.tr, Icons.photo_camera_outlined, !_auto, () {
+            if (_auto) Analytics.buttonTap('scan', 'mode_manual');
+            setState(() => _auto = false);
+          }),
         ],
       ),
     );
@@ -464,8 +479,11 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
     child: Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        _labeled(Icons.photo_library_outlined, 'scan_pick'.tr, () => Get.offNamed(RouteName.scanGallery)),
-        GestureDetector(
+        _labeled(Icons.photo_library_outlined, 'scan_pick'.tr, () {
+          Analytics.buttonTap('scan', 'pick_gallery');
+          Get.offNamed(RouteName.scanGallery);
+        }),
+        AppTouchable(borderRadius: BorderRadius.circular(60), 
           onTap: _shoot,
           child: Container(
             width: 78,
@@ -491,8 +509,9 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
     ),
   );
 
-  Widget _labeled(IconData i, String label, VoidCallback onTap) => GestureDetector(
+  Widget _labeled(IconData i, String label, VoidCallback onTap) => AppTouchable(
     onTap: onTap,
+    borderRadius: BorderRadius.circular(16),
     child: SizedBox(
       width: 78,
       child: Column(
@@ -520,12 +539,27 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
           const SizedBox(height: 18),
-          FilledButton(onPressed: openAppSettings, child: Text('open_settings'.tr)),
+          FilledButton(
+            onPressed: () {
+              Analytics.buttonTap('scan', 'open_settings');
+              openAppSettings();
+            },
+            child: Text('open_settings'.tr),
+          ),
           TextButton(
-            onPressed: () => Get.offNamed(RouteName.scanGallery),
+            onPressed: () {
+              Analytics.buttonTap('scan', 'pick_gallery');
+              Get.offNamed(RouteName.scanGallery);
+            },
             child: Text('scan_pick'.tr, style: const TextStyle(color: Colors.white)),
           ),
-          TextButton(onPressed: Get.back, child: Text('back'.tr, style: const TextStyle(color: Colors.white70))),
+          TextButton(
+            onPressed: () {
+              Analytics.buttonTap('scan', 'back');
+              Get.back();
+            },
+            child: Text('back'.tr, style: const TextStyle(color: Colors.white70)),
+          ),
         ],
       ),
     ),

@@ -1,6 +1,6 @@
 ---
 name: ai-dev-workflow
-description: Chạy quy trình phát triển có AI hỗ trợ của GiftFlow (6 bước Plan, Build Context, Implement, Test, Review, Quality Gate) cho một thay đổi mới, và tạo Development Package. Dùng khi thêm tính năng, sửa lỗi lớn hoặc cải tiến app.
+description: Chạy quy trình phát triển có AI hỗ trợ của Gift Voice (6 bước Plan, Build Context, Implement, Test, Review, Quality Gate) cho một thay đổi mới, và tạo Development Package. Dùng khi thêm tính năng, sửa lỗi lớn hoặc cải tiến app.
 ---
 
 # AI-assisted development workflow

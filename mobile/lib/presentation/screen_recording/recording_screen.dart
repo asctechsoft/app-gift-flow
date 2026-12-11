@@ -1,4 +1,6 @@
+import 'package:asc_common/asc_common.dart';
 import '../../values/app_assets.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -6,6 +8,7 @@ import '../../controller/recording_controller.dart';
 import '../../services/application/speech_logic.dart';
 import '../../models/data_models/gift_record.dart';
 import '../../models/ui_models/gift_status.dart';
+import '../../utils/analytics.dart';
 import '../../utils/money.dart';
 import '../../values/app_colors.dart';
 import '../../values/route_name.dart';
@@ -29,10 +32,36 @@ class _RecordingScreenState extends State<RecordingScreen> {
     super.initState();
     c.items.clear();
     c.banner.value = null;
-    WidgetsBinding.instance.addPostFrameCallback((_) => c.start());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startAfterTransition());
+  }
+
+  /// Chỉ xin quyền micro / bật mic SAU khi màn đã trượt lên xong: hộp thoại quyền của hệ thống làm app
+  /// tạm dừng, nếu hiện giữa lúc đang chuyển màn thì hiệu ứng đứng hình và màn bị lệch.
+  void _startAfterTransition() {
+    if (!mounted) return;
+    final anim = ModalRoute.of(context)?.animation;
+    if (anim == null || anim.status == AnimationStatus.completed) {
+      c.start();
+      return;
+    }
+    late AnimationStatusListener listener;
+    var started = false;
+    void go() {
+      if (started) return;
+      started = true;
+      anim.removeStatusListener(listener);
+      if (mounted) c.start();
+    }
+
+    listener = (s) {
+      if (s == AnimationStatus.completed) go();
+    };
+    anim.addStatusListener(listener);
+    Future.delayed(const Duration(milliseconds: 800), go); // dự phòng nếu không nhận được trạng thái
   }
 
   Future<void> _finish() async {
+    Analytics.buttonTap('recording', 'stop');
     await c.stopSession();
     if (c.items.isEmpty) {
       Get.back();
@@ -42,6 +71,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
   }
 
   Future<void> _close() async {
+    Analytics.buttonTap('recording', 'close');
     await c.stopSession();
     Get.back();
   }
@@ -50,6 +80,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
     if (g.status == GiftStatus.confirmed || g.status == GiftStatus.processing) {
       return;
     }
+    Analytics.buttonTap('recording', 'review_item');
     showReviewSheet(
       g,
       onConfirm: (n, a, r) =>
@@ -117,7 +148,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
                   }),
                   Obx(() {
                     final info = c.sttInfo.value;
-                    if (info.isEmpty) return const SizedBox.shrink();
+                    if (!kDebugMode || info.isEmpty) return const SizedBox.shrink();
                     return Padding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
                       child: Text(
@@ -221,7 +252,10 @@ class _RecordingScreenState extends State<RecordingScreen> {
               trailing: undo
                   ? IconButton(
                       tooltip: 'undo'.tr,
-                      onPressed: () => c.undoItem(g),
+                      onPressed: () {
+                        Analytics.buttonTap('recording', 'undo_item');
+                        c.undoItem(g);
+                      },
                       icon: Icon(
                         Icons.undo_rounded,
                         color: AppColors.textSecondary,
@@ -293,12 +327,20 @@ class _RecordingScreenState extends State<RecordingScreen> {
             children: [
               // Mic: bấm để chốt phong bì hiện tại.
               Obx(() {
-                final lv = listening ? c.level.value : 0.0;
+                // Luôn đọc c.level (kể cả khi chưa nghe): Obx không có biến Rx nào để theo dõi sẽ ném lỗi
+                // "improper use of a GetX" -> bản release hiện khối xám cho tới khi chuyển sang trạng thái nghe.
+                final level = c.level.value;
+                final lv = listening ? level : 0.0;
                 return Semantics(
                   button: true,
                   label: 'rec_cut'.tr,
-                  child: GestureDetector(
-                    onTap: busy ? null : c.cutSegment,
+                  child: AppTouchable(borderRadius: BorderRadius.circular(60), 
+                    onTap: busy
+                        ? null
+                        : () {
+                            Analytics.buttonTap('recording', 'cut');
+                            c.cutSegment();
+                          },
                     child: SizedBox(
                       width: 128,
                       height: 128,
@@ -354,7 +396,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
               Semantics(
                 button: true,
                 label: 'rec_stop'.tr,
-                child: GestureDetector(
+                child: AppTouchable(borderRadius: BorderRadius.circular(60), 
                   onTap: busy ? null : _finish,
                   child: Container(
                     width: 64,
@@ -430,6 +472,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
                   label: 'add_manual'.tr,
                   icon: Icons.edit_outlined,
                   onPressed: () {
+                    Analytics.buttonTap('recording', 'add_manual');
                     Get.back();
                     Get.toNamed(RouteName.giftEdit);
                   },
@@ -450,6 +493,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
               title: 'need_event_first'.tr,
               actionLabel: 'event_create'.tr,
               onAction: () {
+                Analytics.buttonTap('recording', 'create_event');
                 Get.back();
                 Get.toNamed(RouteName.eventEdit);
               },

@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import '../configs/pref_const.dart';
 import '../configs/pref_defaults.dart';
 import '../services/storage/pref_store.dart';
+import '../utils/analytics.dart';
 import '../utils/app_localize.dart';
 import '../values/route_name.dart';
 import 'settings_controller.dart';
@@ -29,6 +30,9 @@ class LanguageController extends GetxController {
   /// Lần đầu: ghi nhận đã chọn rồi sang Onboarding.
   Future<void> confirm() async {
     await PrefStore.setBool(PrefConst.languageChosen, true);
+    final tag = selected.value.toLanguageTag();
+    Analytics.languageSelect(tag, fromSettings: fromSettings);
+    Analytics.userLanguage(tag);
     if (fromSettings) {
       Get.back<void>();
     } else {

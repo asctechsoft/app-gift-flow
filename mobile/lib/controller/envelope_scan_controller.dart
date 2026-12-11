@@ -1,3 +1,4 @@
+import '../services/application/plan_service.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -8,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../services/application/api_client.dart';
 import '../services/application/envelope_ai_service.dart';
 import '../services/application/envelope_scanner.dart';
+import '../utils/analytics.dart';
 
 /// Các bước AI đọc phong bì (hiển thị ở thẻ tiến trình khi quét).
 enum ScanPhase { idle, detect, read, extract, confirm }
@@ -109,19 +111,36 @@ class EnvelopeScanController extends GetxController {
       if (gen != _gen) return;
       phase.value = ScanPhase.read;
       EnvelopeAiResult r;
+      var scanOutcome = 'success';
       try {
+        if (!PlanService.hasAi) {
+          errorKey.value = 'scan_err_plan';
+          throw _NoAiPlan();
+        }
         final fut = _ai.read(jpeg);
         // Chuyển bước hiển thị khi chờ phản hồi (đọc -> trích xuất).
         Future.delayed(const Duration(milliseconds: 1500), () {
           if (gen == _gen && phase.value == ScanPhase.read) phase.value = ScanPhase.extract;
         });
         r = await fut;
+      } on _NoAiPlan {
+        scanOutcome = 'ai_failed';
+        r = await _fallback(jpeg); // Free hết dùng thử: đọc trên máy, không gọi AI
       } on ApiException catch (e) {
         _log.warning('read envelope api ${e.status} ${e.code}');
-        errorKey.value = e.status == 429 ? 'scan_err_quota' : 'scan_err_ai';
+        if (e.status == 429) {
+          scanOutcome = 'quota';
+          Analytics.quotaReached('ai_photo');
+        } else {
+          scanOutcome = 'ai_failed';
+        }
+        errorKey.value = (e.code == 'plan_required' || e.code == 'trial_expired')
+            ? 'scan_err_plan'
+            : e.status == 429 ? 'scan_err_quota' : 'scan_err_ai';
         r = await _fallback(jpeg);
       } on NetworkException {
         errorKey.value = 'scan_err_offline';
+        scanOutcome = 'ai_failed';
         r = await _fallback(jpeg);
       }
       if (gen != _gen) return;
@@ -129,9 +148,12 @@ class EnvelopeScanController extends GetxController {
       result.value = r;
       resultVersion.value++;
       phase.value = ScanPhase.confirm;
+      if (scanOutcome == 'success' && r.names.isEmpty && r.bestName == null) scanOutcome = 'no_text';
+      Analytics.scanResult(scanOutcome);
     } catch (e, st) {
       _log.error('process envelope failed', e, st);
       if (gen == _gen) {
+        Analytics.scanResult('error');
         errorKey.value = 'scan_failed';
         result.value = const EnvelopeAiResult(fromAi: false);
         resultVersion.value++;
@@ -175,3 +197,5 @@ class EnvelopeScanController extends GetxController {
     super.onClose();
   }
 }
+
+class _NoAiPlan implements Exception {}

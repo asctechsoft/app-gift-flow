@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../configs/app_config.dart';
+import '../../configs/currency_config.dart';
 import '../../controller/event_controller.dart';
 import '../../controller/gift_controller.dart';
 import '../../models/data_models/gift_record.dart';
 import '../../models/ui_models/gift_status.dart';
+import '../../utils/analytics.dart';
 import '../../utils/date_fmt.dart';
 import '../../utils/money.dart';
 import '../../utils/toast_utils.dart';
@@ -78,7 +79,7 @@ class _GiftEditScreenState extends State<GiftEditScreen> {
       _nameErr = name.isEmpty ? 'err_name'.tr : null;
       _amountErr = (amount == null || amount <= 0)
           ? 'err_amount'.tr
-          : (amount > AppConfig.maxAmountVnd ? 'err_amount_max'.tr : null);
+          : (amount > CurrencyConfig.maxAmount(Money.current) ? 'err_amount_max'.tr : null);
     });
     if (_nameErr != null || _amountErr != null) return;
 
@@ -105,6 +106,7 @@ class _GiftEditScreenState extends State<GiftEditScreen> {
           status: GiftStatus.confirmed,
         );
       } else {
+        if (!await _c.ensureCapacity()) return;
         await _c.addManual(
           name: name,
           amount: amount,
@@ -113,6 +115,7 @@ class _GiftEditScreenState extends State<GiftEditScreen> {
           side: _side,
           warnings: dups.isNotEmpty ? const ['possible_duplicate'] : const [],
         );
+        Analytics.giftAdd('manual');
       }
       Toast.show('saved'.tr);
       Get.back();

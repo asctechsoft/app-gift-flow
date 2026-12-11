@@ -23,6 +23,7 @@ Map<String, dynamic> resp({
 };
 
 void main() {
+  fxTests();
   group('ParsedGift.fromJson', () {
     test('đọc đúng dữ liệu hợp lệ', () {
       final p = ParsedGift.fromJson(resp(rel: 'bạn bố'));
@@ -83,6 +84,46 @@ void main() {
       expect(d(resp(amount: 0)), SaveDecision.review);
       expect(d(resp(amount: -5)), SaveDecision.review);
       expect(d(resp(amount: 2000000000)), SaveDecision.review);
+    });
+  });
+}
+
+void fxTests() {
+  group('F-17b quy đổi tiền (FxNote)', () {
+    final j = resp(amount: 2600000, review: true, warnings: ['currency_converted']);
+    (j['data'] as Map)['fx'] = {
+      'from': 'USD',
+      'to': 'VND',
+      'original_amount': 100,
+      'rate': 26000,
+      'as_of': '2026-12-09',
+      'source': 'live',
+    };
+    test('đọc fx từ data.fx', () {
+      final p = ParsedGift.fromJson(j);
+      expect(p.fx, isNotNull);
+      expect(p.fx!.from, 'USD');
+      expect(p.fx!.original, 100);
+      expect(p.fx!.rate, 26000);
+      expect(p.amount, 2600000);
+    });
+    test('quy đổi luôn phải duyệt tay, không auto-save', () {
+      final p = ParsedGift.fromJson(j);
+      expect(decideSave(p, autoSaveEnabled: true), SaveDecision.review);
+    });
+    test('mã hoá/giải mã cảnh báo fx: không mất số gốc + tỷ giá', () {
+      final w = ParsedGift.fromJson(j).fx!.warning;
+      final back = FxNote.fromWarnings(['x', w]);
+      expect(back!.from, 'USD');
+      expect(back.original, 100);
+      expect(back.rate, 26000);
+      expect(back.asOf, '2026-12-09');
+    });
+    test('thiếu/hỏng fx -> null, không văng lỗi', () {
+      expect(ParsedGift.fromJson(resp()).fx, isNull);
+      expect(FxNote.fromWarnings(['fx:USD']), isNull);
+      expect(FxNote.fromWarnings(['fx:USD:abc:1:x']), isNull);
+      expect(FxNote.fromJson({'from': 'USD', 'rate': 0}), isNull);
     });
   });
 }

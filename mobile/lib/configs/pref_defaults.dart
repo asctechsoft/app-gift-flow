@@ -11,4 +11,5 @@ class PrefDefaults {
   static const bool rateSheetShown = false;
   static const bool activeEventPinned = false;
   static const String iapDemoPlan = '';
+  static const int trialEndsAtMs = 0;
 }

@@ -493,5 +493,12 @@ class GiftRepository {
     await d.insert('gifts', m, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
+  /// Tổng số phong bì chưa xóa (mọi sự kiện) - dùng cho giới hạn theo gói.
+  Future<int> countActive() async {
+    final r = await (await _db)
+        .rawQuery('SELECT COUNT(*) AS c FROM gifts WHERE deleted_at IS NULL');
+    return (r.first['c'] as int?) ?? 0;
+  }
+
   Future<GiftRecord?> getRaw(String id) => get(id);
 }

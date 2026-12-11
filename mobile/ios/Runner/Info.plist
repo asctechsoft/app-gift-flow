@@ -3,17 +3,17 @@
 <plist version="1.0">
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>GiftFlow AI dùng micro để ghi nhận tên khách và số tiền mừng bạn đọc.</string>
+	<string>Gift Voice dùng micro để ghi nhận tên khách và số tiền mừng bạn đọc.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>GiftFlow AI dùng camera để quét tên trên phong bì (xử lý ngay trên máy).</string>
+	<string>Gift Voice dùng camera để quét tên trên phong bì (xử lý ngay trên máy).</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Chọn ảnh phong bì để nhận dạng tên.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>GiftFlow AI</string>
+	<string>Gift Voice</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

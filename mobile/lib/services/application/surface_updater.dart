@@ -47,6 +47,7 @@ class SurfaceSnapshot {
     this.eventDate = '',
     this.tasks = const [],
     this.expenseVnd = 0,
+    this.currency = 'VND',
   });
 
   final String eventName; // rỗng = chưa có sự kiện
@@ -69,6 +70,9 @@ class SurfaceSnapshot {
   /// Đã chi thật cho kế hoạch (tổng các khoản đã thanh toán).
   final int expenseVnd;
 
+  /// Tiền tệ của sự kiện đang chọn (F-17): mọi số tiền của snapshot (trừ lời mời, có tiền riêng).
+  final String currency;
+
   bool get hasEvent => eventName.isNotEmpty;
   int get balanceVnd => totalVnd - expenseVnd;
   int get openTasks => tasks.where((t) => !t.done).length;
@@ -77,35 +81,46 @@ class SurfaceSnapshot {
     final n = next;
     if (n == null) return '';
     final d = DateTime.tryParse(n.eventDate);
-    final date = d == null ? n.eventDate : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
+    final date = d == null
+        ? n.eventDate
+        : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
     final t = n.eventTime == null ? '' : ' · ${n.eventTime}';
     final left = nextDaysLeft;
     final lbl = left == null
         ? ''
-        : (left == 0 ? ' · ${'inv_today'.tr}' : ' · ${'inv_days_left'.trParams({'args1': '$left'})}');
+        : (left == 0
+            ? ' · ${'inv_today'.tr}'
+            : ' · ${'inv_days_left'.trParams({'args1': '$left'})}');
     return '$date$t$lbl';
   }
 
   /// Thông báo cố định: nội dung thu gọn (1 dòng).
   String get collapsedText {
     if (!hasEvent) return 'notif_no_event'.tr;
-    return '${Money.format(totalVnd)} · $envelopes ${'kpi_envelopes'.tr.toLowerCase()} · $guests ${'kpi_guests'.tr.toLowerCase()}';
+    return '${Money.format(totalVnd, currency: currency)} · $envelopes ${'kpi_envelopes'.tr.toLowerCase()} · $guests ${'kpi_guests'.tr.toLowerCase()}';
   }
 
   /// Thông báo cố định: nội dung mở rộng (nhiều dòng).
   String get expandedText {
     if (!hasEvent) return 'notif_no_event_long'.tr;
     final l = <String>[
-      '${'home_total'.tr}: ${Money.format(totalVnd)}',
+      '${'home_total'.tr}: ${Money.format(totalVnd, currency: currency)}',
       '${'kpi_envelopes'.tr}: $envelopes · ${'kpi_guests'.tr}: $guests',
-      if (todayVnd > 0) '${'notif_today'.tr}: +${Money.format(todayVnd)}',
+      if (todayVnd > 0)
+        '${'notif_today'.tr}: +${Money.format(todayVnd, currency: currency)}',
       if (pending > 0) '${'notif_pending'.tr}: $pending',
       if (eventDaysLeft != null)
-        '${'notif_countdown'.tr}: ${eventDaysLeft == 0 ? 'inv_today'.tr : 'inv_days_left'.trParams({'args1': '$eventDaysLeft'})}',
-      if (openTasks > 0) '${'wg_tasks_title'.tr}: ${'wg_tasks_count'.trParams({'args1': '$openTasks'})}',
+        '${'notif_countdown'.tr}: ${eventDaysLeft == 0 ? 'inv_today'.tr : 'inv_days_left'.trParams({
+                'args1': '$eventDaysLeft'
+              })}',
+      if (openTasks > 0)
+        '${'wg_tasks_title'.tr}: ${'wg_tasks_count'.trParams({
+              'args1': '$openTasks'
+            })}',
       if (top.isNotEmpty)
-        '${'top_givers'.tr}: ${top.take(3).map((g) => '${g.name} ${Money.format(g.totalVnd)}').join(' · ')}',
-      if (next != null) '${'notif_next'.tr}: ${next!.personName} · $nextWhen${next!.plannedVnd > 0 ? ' · ${Money.format(next!.plannedVnd)}' : ''}',
+        '${'top_givers'.tr}: ${top.take(3).map((g) => '${g.name} ${Money.format(g.totalVnd, currency: currency)}').join(' · ')}',
+      if (next != null)
+        '${'notif_next'.tr}: ${next!.personName} · $nextWhen${next!.plannedVnd > 0 ? ' · ${Money.format(next!.plannedVnd, currency: next!.currency)}' : ''}',
     ];
     return l.join('\n');
   }
@@ -123,7 +138,8 @@ class SurfaceSnapshot {
     final due = items.where((i) {
       if (i.deletedAt != null || i.dueDate == null) return false;
       final d = i.dueDate!;
-      return d == today || (d.compareTo(today) < 0 && i.status != PayStatus.paid);
+      return d == today ||
+          (d.compareTo(today) < 0 && i.status != PayStatus.paid);
     }).toList()
       ..sort((a, b) {
         final c = a.dueDate!.compareTo(b.dueDate!);
@@ -151,7 +167,8 @@ class SurfaceSnapshot {
 
 /// Cập nhật thông báo cố định và widget mỗi khi dữ liệu đổi (gộp trong 1 giây).
 class SurfaceUpdater extends GetxService {
-  SurfaceUpdater(this._events, this._gifts, this._invites, this._settings, this._giftRepo);
+  SurfaceUpdater(
+      this._events, this._gifts, this._invites, this._settings, this._giftRepo);
 
   final EventController _events;
   final GiftController _gifts;
@@ -217,7 +234,9 @@ class SurfaceUpdater extends GetxService {
     if (ev != null) {
       final d = DateTime.tryParse(ev.eventDate);
       if (d != null) {
-        final diff = DateTime(d.year, d.month, d.day).difference(DateTime(now.year, now.month, now.day)).inDays;
+        final diff = DateTime(d.year, d.month, d.day)
+            .difference(DateTime(now.year, now.month, now.day))
+            .inDays;
         daysLeft = diff >= 0 ? diff : null;
         dateLabel = DateFmt.display(ev.eventDate);
       }
@@ -240,7 +259,10 @@ class SurfaceUpdater extends GetxService {
         now,
         inviteLabel: (name) => 'wg_task_invite'.trParams({'args1': name}),
       ),
-      expenseVnd: items.where((i) => i.deletedAt == null).fold<int>(0, (a, i) => a + i.paidVnd),
+      expenseVnd: items
+          .where((i) => i.deletedAt == null)
+          .fold<int>(0, (a, i) => a + i.paidVnd),
+      currency: ev?.currency ?? _settings.defaultCurrency,
     );
   }
 
@@ -274,7 +296,7 @@ class SurfaceUpdater extends GetxService {
     }
     await ns.showStatus(
       StatusSnapshot(
-        title: s.hasEvent ? 'GiftFlow · ${s.eventName}' : 'GiftFlow AI',
+        title: s.hasEvent ? 'Gift Voice · ${s.eventName}' : 'Gift Voice',
         collapsed: s.collapsedText,
         expanded: s.expandedText,
       ),
@@ -295,15 +317,24 @@ class SurfaceUpdater extends GetxService {
 
   Future<void> _updateWidgets(SurfaceSnapshot s) async {
     try {
-      Future<void> put(String k, String v) => HomeWidget.saveWidgetData<String>(k, v);
+      Future<void> put(String k, String v) =>
+          HomeWidget.saveWidgetData<String>(k, v);
 
       // --- Đếm ngược sự kiện
       final days = s.eventDaysLeft;
       await put('w_cd_title', s.hasEvent ? s.eventName : 'wg_no_event'.tr);
-      await put('w_cd_days', !s.hasEvent ? '—' : (days == null ? '✓' : (days == 0 ? '🎉' : '$days')));
+      await put(
+          'w_cd_days',
+          !s.hasEvent
+              ? '—'
+              : (days == null ? '✓' : (days == 0 ? '🎉' : '$days')));
       await put(
         'w_cd_unit',
-        !s.hasEvent ? '' : (days == null ? 'wg_event_passed'.tr : (days == 0 ? 'inv_today'.tr : 'wg_days_left'.tr)),
+        !s.hasEvent
+            ? ''
+            : (days == null
+                ? 'wg_event_passed'.tr
+                : (days == 0 ? 'inv_today'.tr : 'wg_days_left'.tr)),
       );
       await put('w_cd_date', s.eventDate);
 
@@ -313,11 +344,14 @@ class SurfaceUpdater extends GetxService {
       await put('w_tk_unit', 'wg_tasks_unit'.tr);
       await put(
         'w_tk_sub',
-        s.tasks.isEmpty ? 'wg_tasks_none'.tr : 'wg_tasks_count'.trParams({'args1': '${s.openTasks}'}),
+        s.tasks.isEmpty
+            ? 'wg_tasks_none'.tr
+            : 'wg_tasks_count'.trParams({'args1': '${s.openTasks}'}),
       );
       for (var i = 0; i < 3; i++) {
         await put('w_tk${i + 1}', i < s.tasks.length ? s.tasks[i].title : '');
-        await put('w_tk${i + 1}_done', i < s.tasks.length && s.tasks[i].done ? '1' : '0');
+        await put('w_tk${i + 1}_done',
+            i < s.tasks.length && s.tasks[i].done ? '1' : '0');
       }
 
       // --- Thống kê tiền mừng
@@ -325,14 +359,16 @@ class SurfaceUpdater extends GetxService {
       await put('w_st_in_label', 'wg_in'.tr);
       await put('w_st_out_label', 'wg_out'.tr);
       await put('w_st_bal_label', 'wg_balance'.tr);
-      await put('w_st_in', Money.format(s.totalVnd));
-      await put('w_st_out', Money.format(s.expenseVnd));
-      await put('w_st_bal', Money.format(s.balanceVnd));
-      await put('w_st_bal_short', Money.compact(s.balanceVnd));
+      await put('w_st_in', Money.format(s.totalVnd, currency: s.currency));
+      await put('w_st_out', Money.format(s.expenseVnd, currency: s.currency));
+      await put('w_st_bal', Money.format(s.balanceVnd, currency: s.currency));
+      await put(
+          'w_st_bal_short', Money.compact(s.balanceVnd, currency: s.currency));
 
       for (final k in WidgetKind.values) {
         for (final z in WidgetSize.values) {
-          await HomeWidget.updateWidget(qualifiedAndroidName: providerName(k, z));
+          await HomeWidget.updateWidget(
+              qualifiedAndroidName: providerName(k, z));
         }
       }
     } catch (e, st) {
@@ -345,7 +381,8 @@ class SurfaceUpdater extends GetxService {
     try {
       final ok = await HomeWidget.isRequestPinWidgetSupported() ?? false;
       if (!ok) return false;
-      await HomeWidget.requestPinWidget(qualifiedAndroidName: providerName(kind, size));
+      await HomeWidget.requestPinWidget(
+          qualifiedAndroidName: providerName(kind, size));
       await refresh();
       return true;
     } catch (e, st) {
@@ -357,6 +394,8 @@ class SurfaceUpdater extends GetxService {
   /// "dd/MM" cho giao diện (dùng chung nơi khác).
   static String shortDate(String iso) {
     final d = DateTime.tryParse(iso);
-    return d == null ? DateFmt.display(iso) : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
+    return d == null
+        ? DateFmt.display(iso)
+        : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
   }
 }
