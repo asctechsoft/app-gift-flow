@@ -390,6 +390,11 @@
     <string name="status_off">Not connected</string>
     <string name="theme_dark_soon">Dark mode is coming in a later update</string>
     <string name="logout_done">Signed out</string>
+    <string name="delete_account">Delete account</string>
+    <string name="delete_account_title">Delete account?</string>
+    <string name="delete_account_msg">All events, gifts, plans and data on this device will be permanently deleted. This cannot be undone.</string>
+    <string name="delete_account_done">Account deleted</string>
+    <string name="delete_account_failed">Couldn't delete the account. Check your connection and try again.</string>
     <string name="terms_title">Terms of use</string>
     <string name="privacy_s1_t">Data we store</string>
     <string name="privacy_s1_b">Guest names, relationships, amounts and notes you enter are stored on your device and, when sync is on, on the Gift Voice server for backup and multi-device use.</string>
@@ -698,6 +703,8 @@
     <string name="scan_hint_title">Place the envelope in the frame</string>
     <string name="scan_hint_sub">Keep it straight and well lit for the best result.</string>
     <string name="scan_mode_auto">Auto recognize</string>
+    <string name="scan_shoot_ai">Capture & recognize</string>
+    <string name="scan_amount_ai">AI suggested this amount from the photo - please double-check.</string>
     <string name="scan_mode_manual">Manual capture</string>
     <string name="scan_pick">Pick photo</string>
     <string name="scan_flip_cam">Switch camera</string>

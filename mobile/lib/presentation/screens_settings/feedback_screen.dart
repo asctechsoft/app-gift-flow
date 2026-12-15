@@ -192,7 +192,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: Image.file(File(_photos[i]), width: 80, height: 80, fit: BoxFit.cover),
+                          child: Image.file(File(_photos[i]),
+                              width: 80, height: 80, fit: BoxFit.cover, cacheWidth: 240),
                         ),
                         Positioned(
                           top: -6,

@@ -388,9 +388,9 @@ class _PremiumScreenState extends State<PremiumScreen> {
       );
 
   /// Danh sách quyền lợi của gói đang chọn (BR-47): người dùng thấy ngay Basic có gì, Pro có gì.
+  /// Thẻ quyền lợi: vẽ đủ nội dung của mọi gói chồng lên nhau, chỉ hiện gói đang chọn.
+  /// Chiều cao = gói cao nhất nên bấm đổi tab không làm cả màn co/giãn khác nhau.
   Widget _featureCard() {
-    final plan = _plans.firstWhere((p) => p.id == _selected);
-    final items = _features[_selected] ?? const [];
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -404,37 +404,53 @@ class _PremiumScreenState extends State<PremiumScreen> {
               offset: const Offset(0, 5))
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
-          Text(
-            'iap_compare_title'.trParams({'args1': plan.titleKey.tr}),
-            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          for (final f in items)
-            _featureRow(f.$1, f.$3 == null ? f.$2.tr : f.$2.trParams({'args1': f.$3!})),
-          if (_selected == PlanService.free && _owned == PlanService.free)
-            Obx(() {
-              PlanService.aiPhotoLeft.value; // cập nhật sau khi đồng bộ /me
-              final d = PlanService.trialDaysLeft;
-              if (d == null) return const SizedBox.shrink();
-              return d <= 0
-                  ? _featureRow(2, 'iap_trial_ended'.tr)
-                  : _featureRow(2, 'iap_trial_left'.trParams({'args1': '$d'}));
-            }),
-          if (_selected == _owned)
-            Obx(() {
-              final p = PlanService.aiPhotoLeft.value;
-              final v = PlanService.aiVoiceLeft.value;
-              final unl = PlanService.aiVoiceUnlimited.value;
-              if (p == null || (v == null && !unl)) return const SizedBox.shrink();
-              return unl
-                  ? _featureRow(1, 'iap_quota_left_unl'.trParams({'args1': '$p'}))
-                  : _featureRow(1, 'iap_quota_left'.trParams({'args1': '$p', 'args2': '$v'}));
-            }),
+          for (final p in _plans)
+            Visibility(
+              visible: p.id == _selected,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: _featureBody(p),
+            ),
         ],
       ),
+    );
+  }
+
+  Widget _featureBody(_Plan plan) {
+    final items = _features[plan.id] ?? const [];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'iap_compare_title'.trParams({'args1': plan.titleKey.tr}),
+          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        for (final f in items)
+          _featureRow(f.$1, f.$3 == null ? f.$2.tr : f.$2.trParams({'args1': f.$3!})),
+        if (plan.id == PlanService.free && _owned == PlanService.free)
+          Obx(() {
+            PlanService.aiPhotoLeft.value; // cập nhật sau khi đồng bộ /me
+            final d = PlanService.trialDaysLeft;
+            if (d == null) return const SizedBox.shrink();
+            return d <= 0
+                ? _featureRow(2, 'iap_trial_ended'.tr)
+                : _featureRow(2, 'iap_trial_left'.trParams({'args1': '$d'}));
+          }),
+        if (plan.id == _owned)
+          Obx(() {
+            final p = PlanService.aiPhotoLeft.value;
+            final v = PlanService.aiVoiceLeft.value;
+            final unl = PlanService.aiVoiceUnlimited.value;
+            if (p == null || (v == null && !unl)) return const SizedBox.shrink();
+            return unl
+                ? _featureRow(1, 'iap_quota_left_unl'.trParams({'args1': '$p'}))
+                : _featureRow(1, 'iap_quota_left'.trParams({'args1': '$p', 'args2': '$v'}));
+          }),
+      ],
     );
   }
 

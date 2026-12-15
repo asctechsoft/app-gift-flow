@@ -7,7 +7,7 @@ import { QuotasService } from '../quotas/quotas.service';
 import { ReadEnvelopeDto } from './envelope.dto';
 
 /**
- * Đọc TÊN người tặng từ ảnh phong bì. Không lưu ảnh, không trả số tiền.
+ * Đọc TÊN người tặng từ ảnh phong bì. Không lưu ảnh; trả thêm số tiền gợi ý (nếu đọc được).
  * Tính vào cùng quota người dùng + trần AI toàn hệ thống như parse-gift (QuotasService.reserve).
  * Log chỉ ghi kích thước + kết quả, không bao giờ ghi ảnh/base64/tên.
  */

@@ -2,10 +2,12 @@ import { Inject, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes } from 'crypto';
+import * as fs from 'fs';
 import { DataSource, IsNull, Repository } from 'typeorm';
 import { AppError } from '../../common/app-error';
 import { AppConfig, CONFIG } from '../../config/config';
 import {
+  AuditLog,
   ExportJob,
   Gift,
   GiftEvent,
@@ -14,6 +16,7 @@ import {
   PlanItem,
   RefreshToken,
   User,
+  UsageQuota,
   VoiceJob,
 } from '../../database/entities';
 import { GoogleTokenVerifier } from './google-verifier';
@@ -192,6 +195,42 @@ export class AuthService {
   }
 
   /** BR-46/47: app đặt gói (demo). Tắt bằng DEMO_PLAN_ENABLED=false khi đã xác minh Google Play. */
+  /**
+   * Xóa tài khoản và toàn bộ dữ liệu gắn với người dùng (yêu cầu Google Play: xóa tài khoản trong app).
+   * Gồm sự kiện, quà, phiên ghi âm AI, file xuất Excel (xóa cả file trên đĩa), kế hoạch, lời mời,
+   * quota, nhật ký thao tác, refresh token và bản ghi người dùng. Không thể hoàn tác.
+   */
+  /**
+   * Xóa tài khoản từ trang web công khai (không có phiên app): người dùng chứng minh
+   * quyền sở hữu bằng Google ID token. Không tạo tài khoản mới nếu chưa có.
+   */
+  async deleteAccountByGoogle(idToken: string): Promise<{ deleted: true }> {
+    const ident = await this.google.verify(idToken);
+    const user = await this.users.findOne({ where: { authProvider: 'google', providerUserId: ident.sub } });
+    if (!user) throw new AppError(404, 'account_not_found', 'Không tìm thấy tài khoản Google này');
+    return this.deleteAccount(user.id);
+  }
+
+  async deleteAccount(userId: string): Promise<{ deleted: true }> {
+    const exportFiles = (await this.ds.getRepository(ExportJob).find({ where: { ownerId: userId } })).map((j) => j.filePath);
+    await this.ds.transaction(async (m) => {
+      await m.getRepository(Gift).delete({ ownerId: userId });
+      await m.getRepository(GiftEvent).delete({ ownerId: userId });
+      await m.getRepository(VoiceJob).delete({ ownerId: userId });
+      await m.getRepository(ExportJob).delete({ ownerId: userId });
+      await m.getRepository(PlanItem).delete({ ownerId: userId });
+      await m.getRepository(PlanGuest).delete({ ownerId: userId });
+      await m.getRepository(Invitation).delete({ ownerId: userId });
+      await m.getRepository(UsageQuota).delete({ ownerId: userId });
+      await m.getRepository(AuditLog).delete({ actorId: userId });
+      await m.getRepository(RefreshToken).delete({ userId });
+      await m.getRepository(User).delete({ id: userId });
+    });
+    // File xuất đã xóa khỏi DB; dọn file trên đĩa (lỗi từng file không làm hỏng việc xóa tài khoản).
+    await Promise.all(exportFiles.map((p) => fs.promises.unlink(p).catch(() => undefined)));
+    return { deleted: true };
+  }
+
   async setPlan(userId: string, plan: string) {
     if (!this.cfg.demoPlanEnabled) throw new AppError(403, 'plan_change_disabled', 'Đổi gói chỉ qua xác minh thanh toán');
     await this.users.update({ id: userId }, { plan: normalizePlan(plan) });

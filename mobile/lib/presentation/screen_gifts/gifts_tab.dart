@@ -109,6 +109,13 @@ Future<void> showAddMenu() async {
 }
 
 /// S07 - Danh sách tiền mừng: tìm kiếm (có mic), bộ lọc, nhóm theo ngày, chọn nhiều.
+/// Mục tiêu đề ngày trong danh sách quà (dựng bằng SliverList.builder).
+class _DayEntry {
+  const _DayEntry(this.day, this.total);
+  final DateTime day;
+  final int total;
+}
+
 class GiftsTab extends StatefulWidget {
   const GiftsTab({super.key});
 
@@ -346,38 +353,65 @@ class _GiftsTabState extends State<GiftsTab> {
   Widget _list(GiftEvent ev) => Obx(() {
         final f = c.filter.value;
         final items = c.items.toList();
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 190),
-          children: [
-            _eventCard(ev),
-            const SizedBox(height: 12),
-            _summary(),
-            const SizedBox(height: 12),
-            TourAnchor(id: TourAnchors.giftsSearch, child: _searchRow(f)),
-            const SizedBox(height: 10),
-            if (c.loading.value && items.isEmpty)
-              const Padding(
+        // Chỉ dựng các dòng đang hiện (SliverList.builder) thay vì dựng cả danh sách.
+        final Widget? stateBlock = c.loading.value && items.isEmpty
+            ? const Padding(
                 padding: EdgeInsets.all(30),
                 child: Center(child: CircularProgressIndicator()),
               )
-            else if (items.isEmpty && f.hasAny)
-              SizedBox(
-                height: 280,
-                child: EmptyState(
-                  icon: Icons.inbox_outlined,
-                  title: 'gifts_no_result'.tr,
-                  actionLabel: 'filter_reset'.tr,
-                  onAction: () {
-                    Analytics.giftFilterReset();
-                    _search.clear();
-                    c.resetFilter();
+            : items.isEmpty && f.hasAny
+                ? SizedBox(
+                    height: 280,
+                    child: EmptyState(
+                      icon: Icons.inbox_outlined,
+                      title: 'gifts_no_result'.tr,
+                      actionLabel: 'filter_reset'.tr,
+                      onAction: () {
+                        Analytics.giftFilterReset();
+                        _search.clear();
+                        c.resetFilter();
+                      },
+                    ),
+                  )
+                : items.isEmpty
+                    ? const GiftsEmptyState()
+                    : null;
+        final entries = stateBlock == null ? _entries(items) : const <Object>[];
+        return CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              sliver: SliverList(
+                delegate: SliverChildListDelegate([
+                  _eventCard(ev),
+                  const SizedBox(height: 12),
+                  _summary(),
+                  const SizedBox(height: 12),
+                  TourAnchor(id: TourAnchors.giftsSearch, child: _searchRow(f)),
+                  const SizedBox(height: 10),
+                ]),
+              ),
+            ),
+            if (stateBlock != null)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 190),
+                sliver: SliverToBoxAdapter(child: stateBlock),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 190),
+                sliver: SliverList.builder(
+                  itemCount: entries.length,
+                  itemBuilder: (_, i) {
+                    final e = entries[i];
+                    if (e is _DayEntry) return _dayHeader(e.day, e.total);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _row(e as GiftWithEvent),
+                    );
                   },
                 ),
-              )
-            else if (items.isEmpty)
-              const GiftsEmptyState()
-            else
-              ..._groups(items),
+              ),
           ],
         );
       });
@@ -625,8 +659,9 @@ class _GiftsTabState extends State<GiftsTab> {
         color: AppColors.primary.withValues(alpha: 0.2),
       );
 
-  List<Widget> _groups(List<GiftWithEvent> items) {
-    final out = <Widget>[];
+  /// Danh sách phẳng: tiêu đề ngày ([_DayEntry]) xen kẽ các [GiftWithEvent].
+  List<Object> _entries(List<GiftWithEvent> items) {
+    final out = <Object>[];
     DateTime? day;
     int dayTotal(DateTime d) => items
         .where((r) {
@@ -643,10 +678,9 @@ class _GiftsTabState extends State<GiftsTab> {
       final d = DateTime(t.year, t.month, t.day);
       if (byDay && (day == null || d != day)) {
         day = d;
-        out.add(_dayHeader(d, dayTotal(d)));
+        out.add(_DayEntry(d, dayTotal(d)));
       }
-      out.add(_row(r));
-      out.add(const SizedBox(height: 8));
+      out.add(r);
     }
     return out;
   }

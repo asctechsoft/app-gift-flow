@@ -15,7 +15,8 @@ import '../../values/route_name.dart';
 
 /// Thẻ tiến trình AI đọc phong bì (dùng chung camera + chọn ảnh).
 class ScanProgressCard extends StatelessWidget {
-  const ScanProgressCard({super.key, required this.phase, required this.progress});
+  const ScanProgressCard(
+      {super.key, required this.phase, required this.progress});
   final ScanPhase phase;
   final double progress;
 
@@ -42,17 +43,22 @@ class ScanProgressCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.auto_awesome_rounded, color: Color(0xFFB994FF), size: 22),
+              const Icon(Icons.auto_awesome_rounded,
+                  color: Color(0xFFB994FF), size: 22),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'scan_ai_reading'.tr,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16),
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16),
                 ),
               ),
               Text(
                 '${(progress * 100).round()}%',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.w800),
               ),
             ],
           ),
@@ -76,8 +82,11 @@ class ScanProgressCard extends StatelessWidget {
                       Icon(
                         i < cur || phase == ScanPhase.confirm
                             ? Icons.check_circle_rounded
-                            : (i == cur ? Icons.radio_button_checked_rounded : Icons.circle_outlined),
-                        color: i <= cur ? const Color(0xFFB994FF) : Colors.white38,
+                            : (i == cur
+                                ? Icons.radio_button_checked_rounded
+                                : Icons.circle_outlined),
+                        color:
+                            i <= cur ? const Color(0xFFB994FF) : Colors.white38,
                         size: 20,
                       ),
                       const SizedBox(height: 4),
@@ -109,13 +118,13 @@ class ScanCameraScreen extends StatefulWidget {
   State<ScanCameraScreen> createState() => _ScanCameraScreenState();
 }
 
-class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBindingObserver {
+class _ScanCameraScreenState extends State<ScanCameraScreen>
+    with WidgetsBindingObserver {
   final EnvelopeScanController _scan = Get.find<EnvelopeScanController>();
   CameraController? _cam;
   List<CameraDescription> _cams = const [];
   int _idx = 0;
   FlashMode _flash = FlashMode.off;
-  bool _auto = true;
   bool _denied = false;
   bool _starting = true;
   bool _shooting = false;
@@ -124,7 +133,8 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
   final GlobalKey _frameKey = GlobalKey();
 
   bool get _canFlash =>
-      _cams.isNotEmpty && _cams[_idx].lensDirection != CameraLensDirection.front;
+      _cams.isNotEmpty &&
+      _cams[_idx].lensDirection != CameraLensDirection.front;
 
   @override
   void initState() {
@@ -144,7 +154,8 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
       final c = _cam;
       if (c == null) return;
       // Giải phóng camera và hiện loading; mở lại khi app quay về (resumed).
@@ -161,15 +172,17 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
   Future<void> _start() async {
     final st = await Permission.camera.request();
     if (!st.isGranted) {
-      if (mounted) setState(() {
-        _denied = true;
-        _starting = false;
-      });
+      if (mounted)
+        setState(() {
+          _denied = true;
+          _starting = false;
+        });
       return;
     }
     try {
       _cams = await availableCameras();
-      _idx = _cams.indexWhere((c) => c.lensDirection == CameraLensDirection.back);
+      _idx =
+          _cams.indexWhere((c) => c.lensDirection == CameraLensDirection.back);
       if (_idx < 0) _idx = 0;
       await _open();
     } catch (_) {
@@ -200,7 +213,8 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
     }
     await old?.dispose();
     if (!mounted) return;
-    final c = CameraController(_cams[_idx], ResolutionPreset.high, enableAudio: false);
+    final c = CameraController(_cams[_idx], ResolutionPreset.high,
+        enableAudio: false);
     try {
       await c.initialize();
     } catch (_) {
@@ -214,7 +228,8 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
       return;
     }
     // Camera trước thường không có flash: tắt trạng thái đèn thay vì giữ nút "bật" giả.
-    if (_cams[_idx].lensDirection == CameraLensDirection.front) _flash = FlashMode.off;
+    if (_cams[_idx].lensDirection == CameraLensDirection.front)
+      _flash = FlashMode.off;
     try {
       await c.setFlashMode(_flash);
     } catch (_) {
@@ -246,7 +261,8 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
   Future<void> _switchCamera() async {
     if (_cams.length < 2 || _opening || _shooting) return;
     Analytics.buttonTap('scan', 'flip_camera');
-    final next = nextCameraIndex(_cams.map((c) => c.lensDirection).toList(), _idx);
+    final next =
+        nextCameraIndex(_cams.map((c) => c.lensDirection).toList(), _idx);
     if (next == _idx) return;
     _idx = next;
     await _open();
@@ -257,7 +273,11 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
     final body = _bodyKey.currentContext?.findRenderObject();
     final frame = _frameKey.currentContext?.findRenderObject();
     final p = c.value.previewSize;
-    if (body is! RenderBox || frame is! RenderBox || !body.hasSize || !frame.hasSize || p == null) {
+    if (body is! RenderBox ||
+        frame is! RenderBox ||
+        !body.hasSize ||
+        !frame.hasSize ||
+        p == null) {
       return null;
     }
     final origin = frame.localToGlobal(Offset.zero, ancestor: body);
@@ -271,7 +291,8 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
 
   Future<void> _shoot() async {
     final c = _cam;
-    if (c == null || !c.value.isInitialized || _shooting || _scan.busy.value) return;
+    if (c == null || !c.value.isInitialized || _shooting || _scan.busy.value)
+      return;
     Analytics.buttonTap('scan', 'shoot');
     setState(() => _shooting = true);
     try {
@@ -284,7 +305,7 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
         bytes = await cropJpeg(bytes, crop);
         framed = true;
       }
-      await _scan.useImage(bytes, runAi: _auto, framed: framed);
+      await _scan.useImage(bytes, runAi: true, framed: framed);
       if (!mounted) return;
       await Get.toNamed<void>(RouteName.scanConfirm);
       _scan.reset();
@@ -318,7 +339,12 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
           Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [Color(0xAA000000), Color(0x00000000), Color(0x00000000), Color(0xCC000000)],
+                colors: [
+                  Color(0xAA000000),
+                  Color(0x00000000),
+                  Color(0x00000000),
+                  Color(0xCC000000)
+                ],
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 stops: [0, 0.25, 0.55, 1],
@@ -332,10 +358,11 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
                 const SizedBox(height: 10),
                 _hint(),
                 Expanded(child: Center(child: _frame())),
-                Obx(() => _scan.busy.value && _auto
+                Obx(() => _scan.busy.value
                     ? Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                        child: ScanProgressCard(phase: _scan.phase.value, progress: _scan.progress),
+                        child: ScanProgressCard(
+                            phase: _scan.phase.value, progress: _scan.progress),
                       )
                     : const SizedBox.shrink()),
                 _modeToggle(),
@@ -346,224 +373,244 @@ class _ScanCameraScreenState extends State<ScanCameraScreen> with WidgetsBinding
             ),
           ),
           if (_denied) _deniedView(),
-          if (_starting && !_denied) const Center(child: CircularProgressIndicator()),
+          if (_starting && !_denied)
+            const Center(child: CircularProgressIndicator()),
         ],
       ),
     );
   }
 
-  Widget _circle(IconData i, VoidCallback? onTap, {bool active = false}) => AppTouchable(borderRadius: BorderRadius.circular(60), 
-    onTap: onTap,
-    child: Container(
-      width: 46,
-      height: 46,
-      decoration: BoxDecoration(
-        color: active ? AppColors.primary : const Color(0x66FFFFFF),
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white24),
-      ),
-      child: Icon(i, color: Colors.white),
-    ),
-  );
+  Widget _circle(IconData i, VoidCallback? onTap, {bool active = false}) =>
+      AppTouchable(
+        borderRadius: BorderRadius.circular(60),
+        onTap: onTap,
+        child: Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            color: active ? AppColors.primary : const Color(0x66FFFFFF),
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white24),
+          ),
+          child: Icon(i, color: Colors.white),
+        ),
+      );
 
   Widget _topBar() => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 4, 12, 0),
-    child: Row(
-      children: [
-        IconButton(
-          tooltip: 'back'.tr,
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
-          onPressed: () {
-            Analytics.buttonTap('scan', 'back');
-            Get.back();
-          },
+        padding: const EdgeInsets.fromLTRB(8, 4, 12, 0),
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: 'back'.tr,
+              icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                  color: Colors.white),
+              onPressed: () {
+                Analytics.buttonTap('scan', 'back');
+                Get.back();
+              },
+            ),
+            Expanded(
+              child: Text(
+                'scan_title'.tr,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800),
+              ),
+            ),
+            _circle(
+                _flash == FlashMode.torch
+                    ? Icons.flash_on_rounded
+                    : Icons.flash_off_rounded,
+                _toggleFlash,
+                active: _flash == FlashMode.torch),
+          ],
         ),
-        Expanded(
-          child: Text(
-            'scan_title'.tr,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800),
-          ),
-        ),
-        _circle(_flash == FlashMode.torch ? Icons.flash_on_rounded : Icons.flash_off_rounded, _toggleFlash,
-            active: _flash == FlashMode.torch),
-      ],
-    ),
-  );
+      );
 
   Widget _hint() => Container(
-    margin: const EdgeInsets.symmetric(horizontal: 20),
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-    decoration: BoxDecoration(
-      color: const Color(0x66FFFFFF),
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: Colors.white24),
-    ),
-    child: Row(
-      children: [
-        const Icon(Icons.crop_free_rounded, color: Colors.white, size: 30),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('scan_hint_title'.tr,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
-              Text('scan_hint_sub'.tr, style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
-            ],
-          ),
+        margin: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: const Color(0x66FFFFFF),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.white24),
         ),
-      ],
-    ),
-  );
+        child: Row(
+          children: [
+            const Icon(Icons.crop_free_rounded, color: Colors.white, size: 30),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('scan_hint_title'.tr,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15)),
+                  Text('scan_hint_sub'.tr,
+                      style: const TextStyle(
+                          color: Colors.white70, fontSize: 12.5)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
 
   Widget _frame() => LayoutBuilder(
-    builder: (ctx, box) {
-      final w = box.maxWidth - 40;
-      return SizedBox(
-        key: _frameKey,
-        width: w,
-        height: w / kScanFrameRatio,
-        child: CustomPaint(painter: _CornerPainter()),
+        builder: (ctx, box) {
+          // Khung cao nhất có thể theo tỉ lệ kScanFrameRatio: vừa chiều rộng, nếu thấp màn thì thu theo chiều cao.
+          var w = box.maxWidth - 40;
+          var h = w / kScanFrameRatio;
+          if (h > box.maxHeight - 8) {
+            h = box.maxHeight - 8;
+            w = h * kScanFrameRatio;
+          }
+          return SizedBox(
+            key: _frameKey,
+            width: w,
+            height: h,
+            child: CustomPaint(painter: _CornerPainter()),
+          );
+        },
       );
-    },
-  );
 
-  Widget _modeToggle() {
-    Widget seg(String label, IconData i, bool on, VoidCallback onTap) => Expanded(
-      child: AppTouchable(borderRadius: BorderRadius.circular(22), 
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(vertical: 11),
+  /// Một nút duy nhất: chụp rồi AI nhận diện luôn (không tách "tự động"/"thủ công").
+  Widget _modeToggle() => AppTouchable(
+        borderRadius: BorderRadius.circular(26),
+        onTap: _shoot,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 22),
+          padding: const EdgeInsets.symmetric(vertical: 13),
           decoration: BoxDecoration(
-            color: on ? const Color(0xFF7B3FE4) : Colors.transparent,
-            borderRadius: BorderRadius.circular(22),
+            color: const Color(0xFF7B3FE4),
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: Colors.white24),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(i, color: Colors.white, size: 18),
-              const SizedBox(width: 6),
-              Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13.5)),
+              const Icon(Icons.auto_awesome_rounded,
+                  color: Colors.white, size: 20),
+              const SizedBox(width: 8),
+              Text(
+                'scan_shoot_ai'.tr,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15),
+              ),
             ],
           ),
         ),
-      ),
-    );
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 22),
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: const Color(0x66FFFFFF),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: Colors.white24),
-      ),
-      child: Row(
-        children: [
-          seg('scan_mode_auto'.tr, Icons.auto_awesome_rounded, _auto, () {
-            if (!_auto) Analytics.buttonTap('scan', 'mode_auto');
-            setState(() => _auto = true);
-          }),
-          seg('scan_mode_manual'.tr, Icons.photo_camera_outlined, !_auto, () {
-            if (_auto) Analytics.buttonTap('scan', 'mode_manual');
-            setState(() => _auto = false);
-          }),
-        ],
-      ),
-    );
-  }
+      );
 
   Widget _controls() => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 26),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        _labeled(Icons.photo_library_outlined, 'scan_pick'.tr, () {
-          Analytics.buttonTap('scan', 'pick_gallery');
-          Get.offNamed(RouteName.scanGallery);
-        }),
-        AppTouchable(borderRadius: BorderRadius.circular(60), 
-          onTap: _shoot,
-          child: Container(
-            width: 78,
-            height: 78,
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFFB994FF), width: 4),
-            ),
-            child: Container(
-              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-              child: _shooting
-                  ? const Padding(
-                      padding: EdgeInsets.all(20),
-                      child: CircularProgressIndicator(strokeWidth: 3),
-                    )
-                  : const Icon(Icons.photo_camera_rounded, color: Color(0xFF7B3FE4), size: 32),
-            ),
-          ),
-        ),
-        _labeled(Icons.cameraswitch_outlined, 'scan_flip_cam'.tr, _switchCamera),
-      ],
-    ),
-  );
-
-  Widget _labeled(IconData i, String label, VoidCallback onTap) => AppTouchable(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(16),
-    child: SizedBox(
-      width: 78,
-      child: Column(
-        children: [
-          _circle(i, null),
-          const SizedBox(height: 6),
-          Text(label,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
-        ],
-      ),
-    ),
-  );
-
-  Widget _deniedView() => Container(
-    color: const Color(0xFF1B1430),
-    padding: const EdgeInsets.all(30),
-    child: SafeArea(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.no_photography_outlined, color: Colors.white70, size: 64),
-          const SizedBox(height: 14),
-          Text('scan_cam_denied'.tr,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 18),
-          FilledButton(
-            onPressed: () {
-              Analytics.buttonTap('scan', 'open_settings');
-              openAppSettings();
-            },
-            child: Text('open_settings'.tr),
-          ),
-          TextButton(
-            onPressed: () {
+        padding: const EdgeInsets.symmetric(horizontal: 26),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _labeled(Icons.photo_library_outlined, 'scan_pick'.tr, () {
               Analytics.buttonTap('scan', 'pick_gallery');
               Get.offNamed(RouteName.scanGallery);
-            },
-            child: Text('scan_pick'.tr, style: const TextStyle(color: Colors.white)),
+            }),
+            AppTouchable(
+              borderRadius: BorderRadius.circular(60),
+              onTap: _shoot,
+              child: Container(
+                width: 78,
+                height: 78,
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFFB994FF), width: 4),
+                ),
+                child: Container(
+                  decoration: const BoxDecoration(
+                      color: Colors.white, shape: BoxShape.circle),
+                  child: _shooting
+                      ? const Padding(
+                          padding: EdgeInsets.all(20),
+                          child: CircularProgressIndicator(strokeWidth: 3),
+                        )
+                      : const Icon(Icons.photo_camera_rounded,
+                          color: Color(0xFF7B3FE4), size: 32),
+                ),
+              ),
+            ),
+            _labeled(
+                Icons.cameraswitch_outlined, 'scan_flip_cam'.tr, _switchCamera),
+          ],
+        ),
+      );
+
+  Widget _labeled(IconData i, String label, VoidCallback onTap) => AppTouchable(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: SizedBox(
+          width: 78,
+          child: Column(
+            children: [
+              _circle(i, null),
+              const SizedBox(height: 6),
+              Text(label,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600)),
+            ],
           ),
-          TextButton(
-            onPressed: () {
-              Analytics.buttonTap('scan', 'back');
-              Get.back();
-            },
-            child: Text('back'.tr, style: const TextStyle(color: Colors.white70)),
+        ),
+      );
+
+  Widget _deniedView() => Container(
+        color: const Color(0xFF1B1430),
+        padding: const EdgeInsets.all(30),
+        child: SafeArea(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.no_photography_outlined,
+                  color: Colors.white70, size: 64),
+              const SizedBox(height: 14),
+              Text('scan_cam_denied'.tr,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700)),
+              const SizedBox(height: 18),
+              FilledButton(
+                onPressed: () {
+                  Analytics.buttonTap('scan', 'open_settings');
+                  openAppSettings();
+                },
+                child: Text('open_settings'.tr),
+              ),
+              TextButton(
+                onPressed: () {
+                  Analytics.buttonTap('scan', 'pick_gallery');
+                  Get.offNamed(RouteName.scanGallery);
+                },
+                child: Text('scan_pick'.tr,
+                    style: const TextStyle(color: Colors.white)),
+              ),
+              TextButton(
+                onPressed: () {
+                  Analytics.buttonTap('scan', 'back');
+                  Get.back();
+                },
+                child: Text('back'.tr,
+                    style: const TextStyle(color: Colors.white70)),
+              ),
+            ],
           ),
-        ],
-      ),
-    ),
-  );
+        ),
+      );
 }
 
 /// Bốn góc khung quét màu tím.

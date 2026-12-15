@@ -7,7 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 
 /// Tỉ lệ rộng/cao của khung quét (màn camera) và của ảnh sau khi cắt.
-const double kScanFrameRatio = 1.9;
+/// 1.15 (gần vuông) để khung đủ cao chứa cả tờ giấy ghi người gửi lẫn tiền đặt cạnh.
+const double kScanFrameRatio = 1.15;
 
 /// Vùng (toạ độ 0..1 trên ảnh chụp) nằm trong khung quét.
 ///
@@ -28,7 +29,8 @@ Rect cropRectForFrame({
   final offY = (screen.height - shownH) / 2;
   double nx(double v) => ((v - offX) / shownW).clamp(0.0, 1.0);
   double ny(double v) => ((v - offY) / shownH).clamp(0.0, 1.0);
-  return Rect.fromLTRB(nx(frame.left), ny(frame.top), nx(frame.right), ny(frame.bottom));
+  return Rect.fromLTRB(
+      nx(frame.left), ny(frame.top), nx(frame.right), ny(frame.bottom));
 }
 
 /// Cắt ảnh JPEG theo [norm] (0..1, sau khi áp dụng hướng EXIF). Lỗi giải mã -> trả ảnh gốc.
@@ -55,7 +57,8 @@ class _CropArgs {
   final int quality;
 }
 
-Uint8List _cropEntry(_CropArgs a) => cropJpegSync(a.bytes, a.norm, quality: a.quality);
+Uint8List _cropEntry(_CropArgs a) =>
+    cropJpegSync(a.bytes, a.norm, quality: a.quality);
 
 /// Cắt ảnh chụp theo khung quét trong isolate riêng (ảnh camera lớn).
 Future<Uint8List> cropJpeg(Uint8List bytes, Rect norm, {int quality = 90}) =>
@@ -65,7 +68,8 @@ Future<Uint8List> cropJpeg(Uint8List bytes, Rect norm, {int quality = 90}) =>
 /// (sau <-> trước) để không rơi vào camera góc rộng/tele phụ gây màn hình đen.
 /// Chỉ có một hướng -> quay vòng; chỉ có một camera -> giữ nguyên.
 int nextCameraIndex(List<CameraLensDirection> directions, int current) {
-  if (directions.length < 2 || current < 0 || current >= directions.length) return current;
+  if (directions.length < 2 || current < 0 || current >= directions.length)
+    return current;
   final other = directions.indexWhere((d) => d != directions[current]);
   if (other >= 0) return other;
   return (current + 1) % directions.length;

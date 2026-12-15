@@ -390,6 +390,11 @@
     <string name="status_off">未接続</string>
     <string name="theme_dark_soon">ダークモードは今後のアップデートで対応予定です</string>
     <string name="logout_done">サインアウトしました</string>
+    <string name="delete_account">アカウントを削除</string>
+    <string name="delete_account_title">アカウントを削除しますか？</string>
+    <string name="delete_account_msg">すべてのイベント、ギフト、計画、この端末のデータが完全に削除されます。元に戻せません。</string>
+    <string name="delete_account_done">アカウントを削除しました</string>
+    <string name="delete_account_failed">アカウントを削除できませんでした。通信状況を確認して、もう一度お試しください。</string>
     <string name="terms_title">利用規約</string>
     <string name="privacy_s1_t">保存するデータ</string>
     <string name="privacy_s1_b">入力したゲスト名、関係、金額、メモは端末に保存され、同期をオンにしている場合はバックアップと複数端末での利用のためGift Voiceサーバーにも保存されます。</string>
@@ -698,6 +703,8 @@
     <string name="scan_hint_title">祝儀袋を枠内に置いてください</string>
     <string name="scan_hint_sub">まっすぐ、明るい場所で撮ると最適です。</string>
     <string name="scan_mode_auto">自動認識</string>
+    <string name="scan_shoot_ai">撮影して認識</string>
+    <string name="scan_amount_ai">AIが写真からこの金額を推定しました。確認してください。</string>
     <string name="scan_mode_manual">手動撮影</string>
     <string name="scan_pick">写真を選択</string>
     <string name="scan_flip_cam">カメラを切替</string>

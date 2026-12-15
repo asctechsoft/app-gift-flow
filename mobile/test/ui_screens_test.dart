@@ -425,7 +425,8 @@ void main() {
         expect(find.text('Tối đa 150 phong bì'), findsOneWidget);
         expect(find.text('Quét phong bì AI (10 lần mỗi ngày)'), findsOneWidget);
         expect(find.text('30 lượt ghi tiền mừng bằng giọng AI mỗi ngày'), findsOneWidget);
-        expect(find.text('Có hiển thị quảng cáo'), findsOneWidget);
+        // Thẻ quyền lợi vẽ sẵn mọi gói (chỉ gói chọn là hit-testable) nên lọc theo hitTestable.
+        expect(find.text('Có hiển thị quảng cáo').hitTestable(), findsOneWidget);
         expect(find.text('Tiếp tục'), findsOneWidget);
         expect(find.byIcon(Icons.close_rounded), findsOneWidget);
         // Free: 30 phong bì, quét 5/ngày, 15 lượt voice/ngày, có ads (dùng thử 20 ngày).

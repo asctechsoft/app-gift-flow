@@ -390,6 +390,11 @@
     <string name="status_off">未連線</string>
     <string name="theme_dark_soon">深色模式將於後續更新推出</string>
     <string name="logout_done">已登出</string>
+    <string name="delete_account">刪除帳號</string>
+    <string name="delete_account_title">確定刪除帳號？</string>
+    <string name="delete_account_msg">所有活動、禮物、計畫以及本機資料都將被永久刪除，無法復原。</string>
+    <string name="delete_account_done">帳號已刪除</string>
+    <string name="delete_account_failed">刪除帳號失敗，請檢查網路後再試一次。</string>
     <string name="terms_title">使用條款</string>
     <string name="privacy_s1_t">我們儲存的資料</string>
     <string name="privacy_s1_b">你輸入的賓客姓名、關係、金額與備註會儲存在你的裝置上；開啟同步後，也會儲存在 Gift Voice 伺服器，用於備份與多裝置使用。</string>
@@ -698,6 +703,8 @@
     <string name="scan_hint_title">將紅包放入框內</string>
     <string name="scan_hint_sub">保持平整且光線充足，效果最佳。</string>
     <string name="scan_mode_auto">自動辨識</string>
+    <string name="scan_shoot_ai">拍攝並辨識</string>
+    <string name="scan_amount_ai">AI 根據照片推測了這個金額，請核對。</string>
     <string name="scan_mode_manual">手動拍攝</string>
     <string name="scan_pick">選擇照片</string>
     <string name="scan_flip_cam">切換鏡頭</string>

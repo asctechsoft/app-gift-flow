@@ -449,10 +449,22 @@ class HomeTab extends StatelessWidget {
               const SizedBox(height: 12),
               if (total == 0)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 18),
-                  child: Text(
-                    'stats_empty'.tr,
-                    style: TextStyle(color: AppColors.textSecondary),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Column(
+                    children: [
+                      Image.asset(
+                        AppAssets.statsEmptyHome,
+                        width: 32,
+                        height: 32,
+                        fit: BoxFit.contain,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'stats_empty'.tr,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
+                    ],
                   ),
                 )
               else

@@ -10,6 +10,8 @@ export interface EnvelopeResult {
   best_name: string | null;
   relationship_guess: string | null;
   has_amount_text: boolean;
+  /** Số tiền AI đọc được (chữ viết hoặc cộng các tờ tiền thấy rõ), null nếu không chắc. Chỉ để gợi ý, người dùng sửa được. */
+  amount: number | null;
 }
 
 /** Dòng chúc/lời nhắn không phải tên người (so sánh sau khi bỏ dấu). */
@@ -50,7 +52,7 @@ export function cleanPersonName(input: string): string {
 
 /** Parse phòng thủ đầu ra model: bỏ code fence, chịu chữ thừa; sai định dạng -> kết quả rỗng (không ném lỗi). */
 export function parseEnvelopeOutput(raw: string | null | undefined): EnvelopeResult {
-  const empty: EnvelopeResult = { names: [], best_name: null, relationship_guess: null, has_amount_text: false };
+  const empty: EnvelopeResult = { names: [], best_name: null, relationship_guess: null, has_amount_text: false, amount: null };
   const obj = extractJsonObject(raw);
   if (!obj) return empty;
 
@@ -78,11 +80,14 @@ export function parseEnvelopeOutput(raw: string | null | undefined): EnvelopeRes
     const r = obj.relationship_guess.replace(/\s+/g, ' ').trim().toLowerCase();
     if (r && r.length <= 40 && !['null', 'none', 'không rõ', 'khong ro', 'unknown'].includes(fold(r))) rel = r;
   }
+  const a = typeof obj.amount === 'string' ? Number(obj.amount.replace(/[.,\s]/g, '')) : Number(obj.amount);
+  const amount = Number.isFinite(a) && a > 0 && a <= 1_000_000_000_000 ? Math.round(a) : null;
   return {
     names,
     best_name: names[0]?.name ?? null,
     relationship_guess: rel,
-    has_amount_text: obj.has_amount_text === true,
+    has_amount_text: obj.has_amount_text === true || amount !== null,
+    amount,
   };
 }
 

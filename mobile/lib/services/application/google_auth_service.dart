@@ -185,4 +185,12 @@ class GoogleAuthService extends GetxService {
     await p.remove(PrefConst.lastSyncAt);
     Analytics.logout();
   }
+
+  /// Xóa tài khoản: xóa dữ liệu trên server trước, chỉ khi thành công mới xóa dữ liệu cục bộ
+  /// và đăng xuất. Lỗi mạng thì giữ nguyên dữ liệu để người dùng thử lại.
+  Future<void> deleteAccount() async {
+    await _api.deleteAccount();
+    await DatabaseHelper.instance.clearAll();
+    await signOut();
+  }
 }

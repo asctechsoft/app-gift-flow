@@ -256,6 +256,9 @@ class ApiClient {
     return j['display_name'] as String?;
   }
 
+  /// Xóa tài khoản và toàn bộ dữ liệu trên server (không hoàn tác).
+  Future<void> deleteAccount() => _send('DELETE', '/v1/me');
+
   /// Xem trước trước khi đăng nhập: tài khoản Google đã có dữ liệu chưa (không tạo/gộp gì).
   Future<Map<String, dynamic>> previewGoogle(String idToken) async {
     await ensureAuth();

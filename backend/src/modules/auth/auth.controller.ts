@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Post, Put, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Post, Put, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { JwtService } from '@nestjs/jwt';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -65,6 +65,26 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   me(@CurrentUser() user: AuthUser) {
     return this.auth.me(user.id);
+  }
+
+  /**
+   * Trang web xóa tài khoản (Google Play yêu cầu có đường dẫn công khai).
+   * Không dùng App Check vì trình duyệt không có; chống lạm dụng bằng giới hạn tần suất
+   * và bằng việc phải có Google ID token hợp lệ của đúng tài khoản.
+   */
+  @Post('account/delete-request')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  deleteByWeb(@Body() dto: GoogleAuthDto) {
+    return this.auth.deleteAccountByGoogle(dto.id_token);
+  }
+
+  /** Xóa tài khoản và toàn bộ dữ liệu (không hoàn tác). */
+  @Delete('me')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  deleteMe(@CurrentUser() user: AuthUser) {
+    return this.auth.deleteAccount(user.id);
   }
 
   @Put('me/plan')

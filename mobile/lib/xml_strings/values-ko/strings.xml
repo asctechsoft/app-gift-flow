@@ -390,6 +390,11 @@
     <string name="status_off">연결 안 됨</string>
     <string name="theme_dark_soon">다크 모드는 다음 업데이트에서 제공돼요</string>
     <string name="logout_done">로그아웃됨</string>
+    <string name="delete_account">계정 삭제</string>
+    <string name="delete_account_title">계정을 삭제할까요?</string>
+    <string name="delete_account_msg">모든 이벤트, 선물, 계획과 이 기기의 데이터가 영구적으로 삭제됩니다. 되돌릴 수 없습니다.</string>
+    <string name="delete_account_done">계정이 삭제되었습니다</string>
+    <string name="delete_account_failed">계정을 삭제하지 못했습니다. 네트워크를 확인하고 다시 시도하세요.</string>
     <string name="terms_title">이용약관</string>
     <string name="privacy_s1_t">저장하는 데이터</string>
     <string name="privacy_s1_b">입력한 손님 이름, 관계, 금액, 메모는 기기에 저장되며, 동기화를 켜면 백업과 다중 기기 사용을 위해 Gift Voice 서버에도 저장돼요.</string>
@@ -698,6 +703,8 @@
     <string name="scan_hint_title">봉투를 프레임 안에 맞춰 주세요</string>
     <string name="scan_hint_sub">반듯하게 놓고 밝은 곳에서 찍으면 결과가 가장 좋아요.</string>
     <string name="scan_mode_auto">자동 인식</string>
+    <string name="scan_shoot_ai">촬영 후 인식</string>
+    <string name="scan_amount_ai">AI가 사진에서 이 금액을 추정했어요. 확인해 주세요.</string>
     <string name="scan_mode_manual">수동 촬영</string>
     <string name="scan_pick">사진 선택</string>
     <string name="scan_flip_cam">카메라 전환</string>

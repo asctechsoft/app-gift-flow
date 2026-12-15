@@ -15,8 +15,9 @@ class AppAssets {
   static const String emptyEvent = '$_webp/img_empty_calendar.webp';
   static const String feedback = '$_webp/img_feedback.webp';
   static const String rateStar = '$_webp/img_rate_star.webp';
-  static const String googleG ='$_webp/img_google_g.webp';
+  static const String googleG = '$_webp/img_google_g.webp';
   static const String emptyStats = '$_webp/img_empty_chart.webp';
+  static const String statsEmptyHome = '$_webp/img_stats_empty.webp';
   static const String bellRing = '$_webp/img_notif_bell_ring.webp';
   static const String proBannerRabbit = '$_webp/img_pro_banner_rabbit.webp';
   static const String bellTilt = '$_webp/img_notif_bell_tilt.webp';

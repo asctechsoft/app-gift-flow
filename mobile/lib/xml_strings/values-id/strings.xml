@@ -390,6 +390,11 @@
     <string name="status_off">Belum terhubung</string>
     <string name="theme_dark_soon">Mode gelap hadir di pembaruan berikutnya</string>
     <string name="logout_done">Berhasil keluar</string>
+    <string name="delete_account">Hapus akun</string>
+    <string name="delete_account_title">Hapus akun?</string>
+    <string name="delete_account_msg">Semua acara, hadiah, rencana, dan data di perangkat ini akan dihapus permanen. Tidak bisa dibatalkan.</string>
+    <string name="delete_account_done">Akun telah dihapus</string>
+    <string name="delete_account_failed">Gagal menghapus akun. Periksa koneksi lalu coba lagi.</string>
     <string name="terms_title">Ketentuan penggunaan</string>
     <string name="privacy_s1_t">Data yang kami simpan</string>
     <string name="privacy_s1_b">Nama tamu, hubungan, jumlah, dan catatan yang Anda masukkan disimpan di perangkat Anda dan, saat sinkronisasi aktif, di server Gift Voice untuk cadangan dan penggunaan multi-perangkat.</string>
@@ -698,6 +703,8 @@
     <string name="scan_hint_title">Letakkan amplop di dalam bingkai</string>
     <string name="scan_hint_sub">Jaga tetap lurus dan terang untuk hasil terbaik.</string>
     <string name="scan_mode_auto">Kenali otomatis</string>
+    <string name="scan_shoot_ai">Foto & kenali</string>
+    <string name="scan_amount_ai">AI memperkirakan jumlah ini dari foto - mohon periksa kembali.</string>
     <string name="scan_mode_manual">Ambil manual</string>
     <string name="scan_pick">Pilih foto</string>
     <string name="scan_flip_cam">Ganti kamera</string>

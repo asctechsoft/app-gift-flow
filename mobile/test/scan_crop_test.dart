@@ -53,7 +53,7 @@ void main() {
     });
 
     test('khung quét ngang có tỉ lệ kScanFrameRatio', () {
-      expect(kScanFrameRatio, greaterThan(1.5));
+      expect(kScanFrameRatio, greaterThan(1.0));
     });
   });
 

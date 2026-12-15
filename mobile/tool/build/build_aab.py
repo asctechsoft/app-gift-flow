@@ -47,6 +47,9 @@ def build_aab():
     cmd = [
         flutter, "build", "appbundle", "--flavor", "product", "--release",
         "--build-name", build.version_name, "--build-number", build.build_number,
+        # Google Sign-In cần Web client ID; thiếu thì nút đăng nhập Google không hoạt động.
+        "--dart-define=GOOGLE_SERVER_CLIENT_ID=" + os.environ.get(
+            "GOOGLE_SERVER_CLIENT_ID", "589252278901-39mqs38nko59hgab3qmj4vlsoaut8p8u.apps.googleusercontent.com"),
     ]
     print("Building AAB:", " ".join(cmd))
     if subprocess.run(cmd).returncode != 0:

@@ -142,6 +142,7 @@ describe('Đọc tên phong bì (parseEnvelopeOutput / normalizeImageBase64)', (
       best_name: 'Nguyễn Thị Lan',
       relationship_guess: 'đồng nghiệp',
       has_amount_text: true,
+      amount: null,
     });
   });
 
@@ -152,6 +153,7 @@ describe('Đọc tên phong bì (parseEnvelopeOutput / normalizeImageBase64)', (
         best_name: null,
         relationship_guess: null,
         has_amount_text: false,
+        amount: null,
       });
     }
   });
@@ -192,6 +194,22 @@ describe('Đọc tên phong bì (parseEnvelopeOutput / normalizeImageBase64)', (
     const r = parseEnvelopeOutput('{"names":[],"relationship_guess":"không rõ","has_amount_text":"yes"}');
     expect(r.relationship_guess).toBeNull();
     expect(r.has_amount_text).toBe(false);
+  });
+
+  it('amount: số / chuỗi có dấu chấm -> số nguyên; âm, 0, rác -> null; có amount thì has_amount_text = true', () => {
+    const ok = parseEnvelopeOutput('{"names":[],"amount":200000}');
+    expect(ok.amount).toBe(200000);
+    expect(ok.has_amount_text).toBe(true);
+    expect(parseEnvelopeOutput('{"names":[],"amount":"1.500.000"}').amount).toBe(1500000);
+    for (const bad of ['-5', '0', 'abc', 'null', '1e15']) {
+      expect(parseEnvelopeOutput(`{"names":[],"amount":${JSON.stringify(bad)}}`).amount).toBeNull();
+    }
+    expect(parseEnvelopeOutput('{"names":[],"amount":null}').amount).toBeNull();
+  });
+
+  it('tên có xưng hô ("Con bác Hằng") được giữ nguyên', () => {
+    const r = parseEnvelopeOutput('{"names":[{"name":"con bác hằng","confidence":0.8}]}');
+    expect(r.best_name).toBe('Con Bác Hằng');
   });
 
   it('base64: bỏ tiền tố data:, tính đúng kích thước giải mã', () => {

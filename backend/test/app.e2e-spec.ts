@@ -290,6 +290,7 @@ describe('Gift Voice API (e2e, sql.js in-memory, mock AI)', () => {
         best_name: 'Lê Thị Hồng',
         relationship_guess: 'bạn',
         has_amount_text: true,
+        amount: null,
       });
       const me = await request(http).get('/v1/me').set('Authorization', auth).expect(200);
       expect(me.body.limits.ai_photo).toMatchObject({ limit: 5, used: 1 }); // ảnh tính riêng, theo ngày
@@ -298,7 +299,7 @@ describe('Gift Voice API (e2e, sql.js in-memory, mock AI)', () => {
     it('không đọc được -> 200 best_name null; tiền tố data: được bỏ qua', async () => {
       const { auth } = await guest();
       const r = await read(auth, { image_base64: 'data:image/jpeg;base64,' + img('not json at all') }).expect(200);
-      expect(r.body).toEqual({ names: [], best_name: null, relationship_guess: null, has_amount_text: false });
+      expect(r.body).toEqual({ names: [], best_name: null, relationship_guess: null, has_amount_text: false, amount: null });
     });
 
     it('xác thực + validate + trần kích thước', async () => {

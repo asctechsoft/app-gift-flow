@@ -404,6 +404,11 @@
     <string name="status_off">Chưa kết nối</string>
     <string name="theme_dark_soon">Giao diện tối sẽ có ở bản cập nhật sau</string>
     <string name="logout_done">Đã đăng xuất</string>
+    <string name="delete_account">Xóa tài khoản</string>
+    <string name="delete_account_title">Xóa tài khoản?</string>
+    <string name="delete_account_msg">Toàn bộ sự kiện, quà, kế hoạch và dữ liệu trên máy này sẽ bị xóa vĩnh viễn. Không thể hoàn tác.</string>
+    <string name="delete_account_done">Đã xóa tài khoản</string>
+    <string name="delete_account_failed">Không xóa được tài khoản. Kiểm tra mạng rồi thử lại.</string>
     <string name="terms_title">Điều khoản sử dụng</string>
     <string name="privacy_s1_t">Dữ liệu chúng tôi lưu</string>
     <string name="privacy_s1_b">Tên khách, quan hệ, số tiền và ghi chú bạn nhập được lưu trên máy của bạn và, khi bật đồng bộ, trên máy chủ Gift Voice để sao lưu và dùng trên nhiều thiết bị.</string>
@@ -712,6 +717,8 @@
     <string name="scan_hint_title">Đưa phong bì vào khung</string>
     <string name="scan_hint_sub">Giữ thẳng, đủ ánh sáng để AI nhận diện tốt nhất.</string>
     <string name="scan_mode_auto">Tự động nhận diện</string>
+    <string name="scan_shoot_ai">Chụp nhận diện</string>
+    <string name="scan_amount_ai">AI gợi ý số tiền này từ ảnh — bạn kiểm tra lại cho chính xác.</string>
     <string name="scan_mode_manual">Chụp thủ công</string>
     <string name="scan_pick">Chọn ảnh</string>
     <string name="scan_flip_cam">Đổi camera</string>

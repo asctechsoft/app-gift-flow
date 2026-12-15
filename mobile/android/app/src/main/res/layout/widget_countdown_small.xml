@@ -4,37 +4,40 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_card_bg"
+    android:gravity="center"
     android:orientation="vertical"
-    android:padding="14dp">
-    <LinearLayout
+    android:padding="12dp">
+    <TextView
+        android:id="@+id/w_cd_title"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
         android:gravity="center"
-        android:orientation="vertical">
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="💍"
-            android:textSize="30sp" />
+        android:maxLines="1"
+        android:text="Gift Voice"
+        android:textColor="@color/w_text"
+        android:textSize="12sp"
+        android:textStyle="bold" />
     <TextView
         android:id="@+id/w_cd_days"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
         android:ellipsize="end"
+        android:gravity="center"
         android:maxLines="1"
         android:text="12"
         android:textColor="@color/w_accent"
-        android:textSize="34sp"
-        android:textStyle="bold"  />
+        android:textSize="30sp"
+        android:textStyle="bold" />
     <TextView
         android:id="@+id/w_cd_unit"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:ellipsize="end"
+        android:gravity="center"
         android:maxLines="1"
         android:text="ngày nữa"
         android:textColor="@color/w_text2"
-        android:textSize="12sp"
-         />
-    </LinearLayout>
+        android:textSize="11sp" />
 </LinearLayout>

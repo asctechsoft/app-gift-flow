@@ -13,13 +13,14 @@ class EnvelopeName {
   final double confidence;
 }
 
-/// Kết quả AI đọc tên trên phong bì. Chỉ lấy TÊN - tiền do người dùng nhập.
+/// Kết quả AI đọc phong bì: TÊN người tặng + số tiền gợi ý (nếu thấy). Người dùng luôn kiểm tra/sửa trước khi lưu.
 class EnvelopeAiResult {
   const EnvelopeAiResult({
     this.names = const [],
     this.bestName,
     this.relationshipGuess,
     this.hasAmountText = false,
+    this.amount,
     this.fromAi = true,
   });
 
@@ -29,6 +30,9 @@ class EnvelopeAiResult {
 
   /// Trên phong bì có ghi số tiền (app không đọc số tiền, chỉ nhắc người dùng nhập).
   final bool hasAmountText;
+
+  /// Số tiền AI đọc được (chữ viết hoặc cộng tờ tiền thấy rõ); chỉ là gợi ý, người dùng sửa được.
+  final int? amount;
 
   /// false = kết quả dự phòng đọc chữ trên máy (khi không gọi được AI).
   final bool fromAi;
@@ -58,6 +62,9 @@ class EnvelopeAiResult {
       bestName: best,
       relationshipGuess: clean(j['relationship_guess']),
       hasAmountText: j['has_amount_text'] == true,
+      amount: (j['amount'] is num && (j['amount'] as num) > 0)
+          ? (j['amount'] as num).round()
+          : null,
     );
   }
 }
@@ -93,12 +100,12 @@ class EnvelopeAiService {
   EnvelopeAiService(this._api);
   final ApiClient _api;
 
-  /// Ảnh gửi đi tối đa ~1280px cạnh dài, JPEG chất lượng 82 (thường < 400 KB).
+  /// Ảnh gửi đi tối đa ~1024px cạnh dài (đủ đọc chữ tay, ít token ảnh hơn), JPEG chất lượng 82 (thường < 400 KB).
   static Future<Uint8List> prepare(
     Uint8List bytes, {
     int quarterTurns = 0,
     bool flip = false,
-    int maxEdge = 1280,
+    int maxEdge = 1024,
     int quality = 82,
   }) =>
       compute(_prepareSync,

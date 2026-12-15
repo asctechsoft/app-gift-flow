@@ -32,6 +32,7 @@ flowchart LR
 | 3 | Source hiện có | `mobile/lib/**`, `backend/src/**` (bản đồ module ở mục 2) |
 | 4 | [04-data-model-and-apis.md](input/04-data-model-and-apis.md) | Data model server + SQLite, danh mục API |
 | 5 | [05-business-rules-and-constraints.md](input/05-business-rules-and-constraints.md) | Quy tắc nghiệp vụ BR-xx, ràng buộc bảo mật/riêng tư |
+| 6 | [06-performance-requirements.md](input/06-performance-requirements.md) | Yêu cầu hiệu năng NFR-PERF: RAM, CPU trên máy yếu, cách đo |
 
 Backlog cải tiến sinh từ rà soát: [specs/improvement-backlog.md](specs/improvement-backlog.md).
 

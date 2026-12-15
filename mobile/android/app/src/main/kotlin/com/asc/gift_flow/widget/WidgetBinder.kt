@@ -27,8 +27,8 @@ object WidgetBinder {
         )
         text(v, R.id.w_cd_days, d.getString("w_cd_days", "—"))
         text(v, R.id.w_cd_unit, d.getString("w_cd_unit", ""), true)
+        text(v, R.id.w_cd_title, d.getString("w_cd_title", "Gift Voice"))
         if (medium) {
-            text(v, R.id.w_cd_title, d.getString("w_cd_title", "Gift Voice"))
             text(v, R.id.w_cd_date, d.getString("w_cd_date", ""), true)
         }
         v.setOnClickPendingIntent(R.id.widget_root, launch(ctx, "home"))

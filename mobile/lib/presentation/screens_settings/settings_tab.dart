@@ -13,6 +13,7 @@ import '../../services/application/google_auth_service.dart';
 import '../../services/application/sync_service.dart';
 import '../../services/application/theme_service.dart';
 import '../../utils/analytics.dart';
+import 'settings_sub_screens.dart';
 import '../../utils/toast_utils.dart';
 import '../../tour/tour_controller.dart';
 import '../screen_shell/shell_screen.dart';
@@ -42,6 +43,23 @@ class SettingsTab extends StatelessWidget {
     Toast.show('logout_done'.tr);
   }
 
+  /// Xóa tài khoản trên server và dữ liệu trên máy (sau khi xác nhận).
+  Future<void> _deleteAccount() async {
+    final ok = await confirmDialog(
+      title: 'delete_account_title'.tr,
+      message: 'delete_account_msg'.tr,
+      confirmLabel: 'delete_account'.tr,
+      danger: true,
+    );
+    if (!ok) return;
+    try {
+      await Get.find<GoogleAuthService>().deleteAccount();
+      Toast.show('delete_account_done'.tr);
+    } catch (_) {
+      Toast.show('delete_account_failed'.tr);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = Get.find<SettingsController>();
@@ -68,6 +86,11 @@ class SettingsTab extends StatelessWidget {
               id: TourAnchors.settingsAccount,
               child: SoftCard(
               onTap: () {
+                // Chưa đăng nhập: vào thẳng màn đăng nhập Google (bỏ màn Thông tin cá nhân).
+                if (!s.isSignedIn) {
+                  runGoogleSignIn(source: 'settings_card');
+                  return;
+                }
                 Analytics.settingsRowTap('profile');
                 Get.toNamed(RouteName.profile);
               },
@@ -319,6 +342,32 @@ class SettingsTab extends StatelessWidget {
             // Chưa đăng nhập: đăng nhập qua thẻ Tài khoản phía trên (không nút riêng ở đáy).
             return const SizedBox.shrink();
           }),
+          const SizedBox(height: 10),
+          AppTouchable(
+            borderRadius: BorderRadius.circular(18),
+            onTap: _deleteAccount,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 15),
+              decoration: BoxDecoration(
+                color: AppColors.dangerBg,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.delete_forever_rounded, color: AppColors.danger),
+                  const SizedBox(width: 8),
+                  Text(
+                    'delete_account'.tr,
+                    style: TextStyle(
+                      color: AppColors.danger,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );

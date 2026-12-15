@@ -15,6 +15,52 @@ import '../common_components/components.dart';
 import '../common_components/dialogs.dart';
 import 'google_sync_dialog.dart';
 
+/// Luồng đăng nhập Google dùng chung (thẻ Tài khoản ở Cài đặt và màn Thông tin cá nhân).
+/// Trả về true khi đăng nhập thành công. Toàn bộ thông báo lỗi/thành công nằm trong hàm này.
+Future<bool> runGoogleSignIn({required String source}) async {
+  final auth = Get.find<GoogleAuthService>();
+  Analytics.loginTap(source);
+  var restoring = false;
+  try {
+    final r = await auth.signIn(
+      onChoose: showGoogleSyncChoice,
+      onRestoring: () {
+        restoring = true;
+        showRestoringDialog();
+      },
+    );
+    if (restoring && (Get.isDialogOpen ?? false)) Get.back();
+    restoring = false;
+    Analytics.loginResult('success', source: source);
+    Toast.show(
+      r.restored > 0
+          ? 'sync_restored'.trParams({'args1': '${r.restored}'})
+          : 'login_done'.tr,
+    );
+    return true;
+  } on GoogleAuthException catch (e) {
+    if (restoring && (Get.isDialogOpen ?? false)) Get.back();
+    if (e.code == 'not_configured') {
+      Analytics.loginResult('not_configured', source: source);
+      Toast.show('login_not_configured'.tr);
+    } else if (e.code != 'cancelled') {
+      Analytics.loginResult('failed', source: source);
+      Toast.show('login_failed'.tr);
+    } else {
+      Analytics.loginResult('cancelled', source: source);
+    }
+  } on NetworkException {
+    if (restoring && (Get.isDialogOpen ?? false)) Get.back();
+    Analytics.loginResult('network', source: source);
+    Toast.show('err_network'.tr);
+  } on ApiException catch (e) {
+    if (restoring && (Get.isDialogOpen ?? false)) Get.back();
+    Analytics.loginResult('failed', source: source);
+    Toast.show(e.message);
+  }
+  return false;
+}
+
 /// Thông tin cá nhân (tên hiển thị dùng ở lời chào Home).
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -32,45 +78,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _busy = false;
 
   Future<void> _signIn() async {
-    Analytics.loginTap('settings');
     setState(() => _busy = true);
-    var restoring = false;
     try {
-      final r = await _auth.signIn(
-        onChoose: showGoogleSyncChoice,
-        onRestoring: () {
-          restoring = true;
-          showRestoringDialog();
-        },
-      );
-      if (restoring && (Get.isDialogOpen ?? false)) Get.back();
-      restoring = false;
-      _name.text = s.displayName.value;
-      Analytics.loginResult('success', source: 'settings');
-      Toast.show(
-        r.restored > 0
-            ? 'sync_restored'.trParams({'args1': '${r.restored}'})
-            : 'login_done'.tr,
-      );
-    } on GoogleAuthException catch (e) {
-      if (restoring && (Get.isDialogOpen ?? false)) Get.back();
-      if (e.code == 'not_configured') {
-        Analytics.loginResult('not_configured', source: 'settings');
-        Toast.show('login_not_configured'.tr);
-      } else if (e.code != 'cancelled') {
-        Analytics.loginResult('failed', source: 'settings');
-        Toast.show('login_failed'.tr);
-      } else {
-        Analytics.loginResult('cancelled', source: 'settings');
-      }
-    } on NetworkException {
-      if (restoring && (Get.isDialogOpen ?? false)) Get.back();
-      Analytics.loginResult('network', source: 'settings');
-      Toast.show('err_network'.tr);
-    } on ApiException catch (e) {
-      if (restoring && (Get.isDialogOpen ?? false)) Get.back();
-      Analytics.loginResult('failed', source: 'settings');
-      Toast.show(e.message);
+      final ok = await runGoogleSignIn(source: 'settings');
+      if (ok) _name.text = s.displayName.value;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -160,14 +171,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   style: TextStyle(color: AppColors.textSecondary),
                 ),
                 const Spacer(),
-                PrimaryButton(
-                  label: 'save'.tr,
-                  onPressed: () async {
-                    Analytics.buttonTap('profile', 'save');
-                    await s.setDisplayName(_name.text);
-                    Toast.show('saved'.tr);
-                    Get.back();
-                  },
+                SizedBox(
+                  width: double.infinity,
+                  child: PrimaryButton(
+                    label: 'save'.tr,
+                    onPressed: () async {
+                      Analytics.buttonTap('profile', 'save');
+                      await s.setDisplayName(_name.text);
+                      Toast.show('saved'.tr);
+                      Get.back();
+                    },
+                  ),
                 ),
               ],
             ),
